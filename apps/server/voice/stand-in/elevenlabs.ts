@@ -79,7 +79,7 @@ export class ElevenLabsStandInCall extends StandInCall {
         return;
       case "client_tool_result":
         this.jobsTaken.push(message.tool_call_id);
-        if (/on it/i.test(message.result)) this.say(ON_IT);
+        if (/under way/i.test(message.result)) this.say(ON_IT);
     }
   }
 

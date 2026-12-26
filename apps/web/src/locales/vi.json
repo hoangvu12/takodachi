@@ -776,7 +776,6 @@
   "chat.assistant": "Trợ lý",
   "chat.webhookTask": "Nhiệm vụ webhook",
   "chat.viewPayload": "Xem payload sự kiện",
-  "chat.viaCall": "Qua cuộc gọi",
   "chat.callRecord.title": "Cuộc gọi với {name}",
   "chat.callRecord.label": "Cuộc gọi trực tiếp: {title}, {duration}",
   "chat.callRecord.approval": "{outcome}: {action}",

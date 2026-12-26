@@ -1,7 +1,7 @@
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 
 type Row = { role: string; kind: string; at: number; text?: string; attachments?: readonly unknown[]; reaction?: unknown; autoSummary?: boolean;
-  peerResume?: unknown; tool?: { name?: string; newSession?: unknown } };
+  peerResume?: unknown; tool?: { name?: string; newSession?: unknown }; via?: string };
 
 export function turnEndsUnread(turn: { shows: boolean; routineReportThread: string | null; ranInItsChat: boolean; quietInItsChat: boolean; internal: boolean; reviewAnswer: boolean }): boolean {
   if (!turn.shows) return false;
@@ -17,7 +17,7 @@ export function turnShows(path: readonly Row[], startedAt: number | undefined, r
 }
 
 function shownRow(row: Row): boolean {
-  if (row.reaction || row.autoSummary || row.tool?.newSession) return false;
+  if (row.via === "call" || row.reaction || row.autoSummary || row.tool?.newSession) return false;
   if (row.kind === "digest" || row.kind === "screen" || row.kind === "compacted") return false;
   if (row.kind === "activity") return !row.peerResume && failedTurnCause(row.tool?.name ?? "") !== null;
   if (row.kind === "text" && !row.attachments?.length) return (row.text ?? "").trim() !== "";

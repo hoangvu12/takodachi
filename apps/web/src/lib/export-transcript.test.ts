@@ -30,6 +30,16 @@ describe("export-transcript", () => {
     expect(markdown).toContain("No messages in this conversation yet.");
   });
 
+  it("leaves out a task handed over on a call, and keeps its result", () => {
+    const at = fixedDate.getTime();
+    const markdown = formatTranscriptMarkdown({ title: "Coder", exportedAt: fixedDate, messages: [
+      { id: "m1", role: "user", kind: "text", text: "Compare the Falcon and the Heron.", via: "call", callId: "c1", at },
+      { id: "m2", role: "bot", kind: "text", text: "The Falcon is lighter.", at },
+    ] });
+    expect(markdown).not.toContain("Compare the Falcon");
+    expect(markdown).toContain("The Falcon is lighter.");
+  });
+
   it("formats 1:1 conversation with user and bot turns", () => {
     const messages: Message[] = [
       {

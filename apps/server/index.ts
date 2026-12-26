@@ -228,7 +228,7 @@ import {
   toWireTask,
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
-import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
+import { CallController } from "./voice/controller.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
@@ -5048,7 +5048,7 @@ bus.subscribe((event: RuntimeEvent) => {
     const row = stoppedTurnRow(store.messagesFor(event.threadId), turnId, byPerson);
     if (row) pushMessage(row);
   };
-  const pushAssistantText = (text: string, turnId: string | undefined, sent?: { text: string; endTurn?: boolean }) => {
+  const pushAssistantText = (text: string, turnId: string | undefined, sent?: { text: string; endTurn?: boolean; toCall?: true }) => {
     const spoken = assistantTranscript(text);
     if (spoken.kind === "stopped") {
       pushStoppedTurn(turnId);
@@ -5057,10 +5057,11 @@ bus.subscribe((event: RuntimeEvent) => {
     const text_ = cleanBotVoice(spoken.text, bot.name);
     // while a human-check card waits, it is the only ask: lines that only say it again never reach the chat
     const owner = directRequestOwners.get(event.threadId); const shown = withoutStaleGreetingIn(store.activePath(event.threadId), owner?.automation ? undefined : owner?.messageId, pendingCheckCard(store.activePath(event.threadId), bot.id) ? withoutCheckAsk(text_) : text_);
-    const repeated = !shown.trim() || repeatedBubble(store.activePath(event.threadId), shown, Date.now(), bot.id, turnId);
+    const callId = sent?.toCall ? calls.heardIn(event.threadId) : null;
+    const repeated = !shown.trim() || !callId && repeatedBubble(store.activePath(event.threadId), shown, Date.now(), bot.id, turnId);
     if (sent) turnSends.landed(event.threadId, sent, repeated ? "repeated" : "posted");
-    if (!repeated) pushMessage({ role: "bot", kind: "text", text: shown, turnId });
-    if (shown.trim()) lastReply.set(event.threadId, shown);
+    if (!repeated) pushMessage({ role: "bot", kind: "text", text: shown, turnId, ...(callId ? { via: "call", callId } : {}) });
+    if (shown.trim() && !callId) lastReply.set(event.threadId, shown);
   };
   const landParkedFiles = (stopped: boolean) => {
     const key = turnAttachmentKey(event.threadId, event.turnId);
@@ -9460,13 +9461,19 @@ const callLanguageOf = (botId: string): string => {
   const own = store.bot(botId)?.voiceLanguage;
   return own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
 };
+const sendsIn = (botId: string, threadId: string) => streamedReplies.speaksBySend({ threadId, providerInstanceId: botForThread(botId, threadId)?.modelSelection.instanceId });
+const afterCall = createAfterCall({
+  store, log: console.log,
+  busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId) || owesTurn(threadId) || calls.heardIn(threadId) !== null,
+  start: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
+});
 const calls = new CallController({
   store,
-  send: async ({ auth, botId, threadId, text, context, callId }) => {
+  send: async ({ auth, botId, threadId, text, callId }) => {
     if (!callerSignedIn(auth)) throw new CallSignedOutError();
     const receipt = await acceptDirectSend({
       botId, threadId, text,
-      ...(context ? { app: { context: requestNote(context) } } : {}),
+      app: { context: sendsIn(botId, threadId) ? TASK_NOTE : TASK_NOTE_WITHOUT_SENDS },
       sendId: randomUUID().replaceAll("-", ""),
       sender: messageSender(auth),
       trigger: usageTriggerFor(auth),
@@ -9520,6 +9527,8 @@ const calls = new CallController({
   language: (threadId, choice) => choice === "auto" ? threadLanguage(threadId) : choice.toLowerCase(),
   speakable: (text) => toUtterances(text),
   gist: (botId, answer) => gistOf(answer, sideJobs.text("call-gist", botId)?.generateText ?? null),
+  writeTask: (botId, said) => writeMissingTask(said, sideJobs.text("call-task", botId)?.generateText ?? null),
+  callEnded: (call) => { if (sendsIn(call.botId, call.threadId)) afterCall.ended(call); },
   words: callWords,
   // One "call" row per call: its id, times and length, never anything said on it.
   recordCall: (input) => {

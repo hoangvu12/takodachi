@@ -135,7 +135,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     const { standIn, service } = await kit();
     const { line, remote, events, of, sees, talk } = await call({ standIn, service });
     remote.person("compare the three laptops", { delegate: "Compare three laptops" });
-    await sees(() => of("job")).toEqual([{ type: "job", jobId: "fc_1", ...(service.sound === "direct" ? {} : { request: "Compare three laptops" }) }]);
+    await sees(() => of("job")).toEqual([{ type: "job", jobId: "fc_1", ...(service.sound === "direct" ? {} : { writtenTask: "Compare three laptops" }) }]);
     line.took("fc_1");
     await sees(talk).toEqual(["person: compare the three laptops", "voice: I'm on it."]);
     if (service.sound === "relay") {
@@ -144,6 +144,19 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     }
     remote.person("tell me a joke meanwhile", { say: "Why did the laptop cross the road?" });
     await sees(talk).toContain("voice: Why did the laptop cross the road?");
+  });
+
+  it("tells the voice that a job was too long, and never that it is under way", async () => {
+    const { standIn, service } = await kit();
+    if (service.sound === "direct") return;
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.person("compare the three laptops", { delegate: "Compare three laptops" });
+    await sees(() => of("job")).toHaveLength(1);
+    line.refuseTooLong("fc_1");
+    await sees(() => remote.jobsTaken).toEqual(["fc_1"]);
+    const answers = JSON.stringify(remote.received);
+    expect(answers).toContain("Nothing was started");
+    expect(answers).not.toContain("It is under way.");
   });
 
   it("says a result once the voice has finished, and cuts nothing for it", async () => {
@@ -163,6 +176,17 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(of("cut-off")).toEqual([]);
     expect(remote.askedToSay).toEqual([expect.stringContaining(service.saysResults === "exact" ? "The Falcon is the lightest." : "The Falcon is the lightest of the three.")]);
   }, 20_000);
+
+  it("answers what the person typed once the voice has finished, and never takes it for words they said", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    remote.person("I will give you a link", { say: "Go ahead, I am waiting for it.", seconds: 1 });
+    await sees(() => of("voice-words").length).toBeGreaterThan(0);
+    line.typedInChat("https://example.com/a?b=1&c=%20d");
+    await sees(() => talk().join(" / ").replaceAll("it. / voice: ", "it. ")).toBe("person: I will give you a link / voice: Go ahead, I am waiting for it. Here is what came back.");
+    expect(remote.askedToSay).toEqual([expect.stringContaining("https://example.com/a?b=1&c=%20d")]);
+    expect(of("cut-off")).toEqual([]);
+  });
 
   it("takes a quiet note without a word about it", async () => {
     const { standIn, service } = await kit();
@@ -192,6 +216,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await sees(() => of("closed")).toEqual([expect.objectContaining({ why })]);
     line.sound(new Uint8Array(320));
     line.say({ kind: "line", full: "Hello.", gist: "Hello.", when: "at-a-pause" });
+    line.typedInChat("Anyone?");
     line.note("Nothing.");
     line.took("fc_1");
     line.close();
@@ -257,6 +282,17 @@ describe("the language of a call", () => {
     await sees(talk).toEqual(["person: hello", "voice: Hello there."]);
     expect(of("closed")).toEqual([]);
     expect(remote.openingInstructions).toContain("Speak fast.");
+  });
+
+  it("brings the job tool of Tako's ElevenLabs agent up to date at the start of a call, and leaves an own agent's alone", async () => {
+    const { standIn, service } = await elevenLabsWithItsAgent();
+    const own = addOwnAgent(standIn.account, "Reception");
+    const tools = () => [...standIn.account.tools].filter(([, tool]) => tool.tool_config.name === "delegate").map(([id, tool]) => [id, tool.tool_config.description]);
+    const ownTool = "own_tool_3", { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
+    for (const [id] of tools()) standIn.account.tools.get(id)!.tool_config.description = "as it was";
+    await call({ standIn, service });
+    await call({ standIn, service: serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true }) });
+    expect(Object.fromEntries(tools())).toEqual({ ...asMade, [ownTool]: "as it was" });
   });
 
   it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {
@@ -384,7 +420,7 @@ describe("the settings of a call", () => {
     for (const { id } of offered) {
       const { remote, of, sees } = await call({ standIn, service }, { picks: { answering: id } });
       remote.person("compare the three laptops", { delegate: "Compare three laptops" });
-      await sees(() => [id, ...of("job"), ...of("closed")]).toEqual([id, { type: "job", jobId: "fc_1", request: "Compare three laptops" }]);
+      await sees(() => [id, ...of("job"), ...of("closed")]).toEqual([id, { type: "job", jobId: "fc_1", writtenTask: "Compare three laptops" }]);
     }
   });
 

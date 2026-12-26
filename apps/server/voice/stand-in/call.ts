@@ -107,11 +107,15 @@ export abstract class StandInCall {
     this.finishTalking(words, then);
   }
 
+  handsOver(request: string): void {
+    this.asks(this.nextId(), "delegate", { request });
+  }
+
   finishTalking(words: string, then?: Reaction): void {
     this.personTalking = false;
     this.personSaid(words);
     if (then === "hang-up") this.asks(this.nextId(), "end_call", {});
-    else if (then && "delegate" in then) this.asks(this.nextId(), "delegate", { request: then.delegate });
+    else if (then && "delegate" in then) this.handsOver(then.delegate);
     this.turnEnded();
     if (then && typeof then === "object" && "say" in then) this.say(then.say, then.seconds);
   }

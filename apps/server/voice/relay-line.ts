@@ -1,6 +1,7 @@
 import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
+import { reportOf, typedOf } from "./job-tools.ts";
 import { closeSocket, withoutSecrets } from "./service-socket.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
@@ -42,27 +43,34 @@ export abstract class RelayLine implements CallLine {
 
   abstract sound(pcm: Uint8Array): void;
   abstract took(jobId: string): void;
+  abstract refuseTooLong(jobId: string): void;
   abstract note(text: string): void;
   abstract change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call";
-  protected abstract speak(update: SayUpdate): void;
+  protected abstract tellVoice(text: string): void;
   protected abstract receive(data: RawData, binary: boolean): void;
   protected abstract closedBy(code: number, reason: string): CloseReason | ModelRefused;
 
   heard(_turnId: string, _ms: number): void {}
 
   say(update: SayUpdate): void {
-    const speak = () => {
-      this.replyDue = Date.now() + REPLY_START_GRACE_MS;
-      this.speak(update);
-    };
+    const speak = () => this.askToSpeak(reportOf(update));
     if (update.when === "now") speak();
     else this.atAPause(speak);
+  }
+
+  typedInChat(text: string): void {
+    this.atAPause(() => this.askToSpeak(typedOf(text)));
   }
 
   close(): void {
     if (this.closing || this.over) return;
     this.closing = true;
     closeSocket(this.ws);
+  }
+
+  private askToSpeak(text: string): void {
+    this.replyDue = Date.now() + REPLY_START_GRACE_MS;
+    this.tellVoice(text);
   }
 
   protected atAPause(then: () => void): void {

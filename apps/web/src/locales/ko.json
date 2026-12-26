@@ -894,7 +894,6 @@
   "chat.assistant": "어시스턴트",
   "chat.webhookTask": "웹훅 작업",
   "chat.viewPayload": "이벤트 페이로드 보기",
-  "chat.viaCall": "통화로",
   "chat.callRecord.title": "{name}와(과)의 통화",
   "chat.callRecord.label": "실시간 통화: {title}, {duration}",
   "chat.callRecord.approval": "{outcome}: {action}",

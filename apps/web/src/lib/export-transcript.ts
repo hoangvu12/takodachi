@@ -1,6 +1,7 @@
 import type { Message } from "@/state/store";
 import { titledFileName } from "../../../../packages/shared/file-name";
 import { splitTranscriptAttachments } from "./composer-attachments";
+import { saidOnACall } from "./hidden-chat-line";
 
 export interface ExportTranscriptOptions {
   title: string;
@@ -59,7 +60,7 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
   }
 
   for (const message of messages) {
-    if (message.kind === "digest") continue;
+    if (message.kind === "digest" || saidOnACall(message)) continue;
     const isUser = message.role === "user";
     const author = isUser ? "User" : message.from?.name || botName || "Assistant";
     const time = formatMessageTime(message.at);

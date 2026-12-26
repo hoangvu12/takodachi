@@ -809,7 +809,6 @@
   "chat.assistant": "Assistente",
   "chat.webhookTask": "Attività webhook",
   "chat.viewPayload": "Vedi i dati dell'evento",
-  "chat.viaCall": "Via chiamata",
   "chat.callRecord.title": "Chiamata con {name}",
   "chat.callRecord.label": "Chiamata in diretta: {title}, {duration}",
   "chat.callRecord.waiting": "In attesa",

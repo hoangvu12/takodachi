@@ -943,7 +943,6 @@
   "chat.assistant": "助手",
   "chat.webhookTask": "Webhook 任务",
   "chat.viewPayload": "查看事件负载",
-  "chat.viaCall": "通过通话",
   "chat.callRecord.title": "与 {name} 的通话",
   "chat.callRecord.label": "实时通话：{title}，{duration}",
   "chat.callRecord.approval": "{outcome}：{action}",

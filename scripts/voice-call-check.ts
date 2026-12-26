@@ -356,7 +356,7 @@ async function callWorks(url: string, standIn: StandIn | null, talkOver: Buffer,
     ["the call was refused and the picked model named", outcome(picks.some(([use, id]) => refused?.use === use && refused.id === id))],
   ] : [
     ...(standIn ? settingsArrived(standIn, expected) : []),
-    ["the request is in the chat", outcome(chat.some(({ via }) => via === "call"))],
+    ["the task reached the bot", outcome(chat.some(({ via }) => via === "call"))],
     ["the bot's answer is in the chat", outcome(chat.some(({ role, kind }) => role === "bot" && kind === "text"))],
     ["the call left its line in the chat", outcome(chat.some(({ call }) => call))],
     ["the voice answered the person while the bot worked", outcome(answeredWhileWorking(marks, chat.find(({ via }) => via === "call")?.at ?? Infinity, answerDueAt))],

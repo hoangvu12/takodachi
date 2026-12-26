@@ -72,8 +72,9 @@ export class OpenAiStandInCall extends StandInCall {
 
   protected take({ type, content }: Message): void {
     if (typeof content === "string" && Buffer.byteLength(content) > LONGEST_APPEND_BYTES) return this.tell({ type: "error", error: { code: "string_above_max_length" } });
-    if (type === "session.thinking.append") this.toldQuietly.push(content);
-    if (type !== "session.commentary.append") return;
+    const wantsAReply = type === "session.commentary.append" || content?.startsWith("Reply aloud now");
+    if (!wantsAReply && type === "session.thinking.append") this.toldQuietly.push(content);
+    if (!wantsAReply) return;
     this.askedToSay.push(content);
     this.say("Here is what came back.");
   }

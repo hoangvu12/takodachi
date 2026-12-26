@@ -128,10 +128,11 @@ Without a key, pressing the call button says nothing is set up, with a way to th
 
 ## What a call leaves
 
-- A request spoken on it carries `via: "call"` and its `callId`, whether it began a
-  turn, joined a running one, waited in the queue or answered a question.
+- A job handed over on it, and what the bot said on it, carries `via: "call"` and its `callId`, whether it began a
+  turn, joined a running one, waited in the queue or answered a question. The chat
+  does not show it.
 - One `kind: "call"` row, with its length, when it went live; none when it never did.
-  With generated titles on, the bot's engine names it from what was asked.
+  With generated titles on, the bot's engine names it from what was asked, in that language.
 - The row is never part of the bot's context.
 
 ## Boundaries

@@ -2,10 +2,10 @@ import { isDeepStrictEqual } from "node:util";
 import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/elevenlabs.ts";
-import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
-import { AgentTrouble, factsOf, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
+import { AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering } from "./elevenlabs-models.ts";
-import { briefOf, END_CALL, ENDING, isReport, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { briefOf, END_CALL, ENDING, RECEIPT, TOO_LONG, requestIn, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
@@ -107,6 +107,10 @@ class ElevenLabsLine extends RelayLine {
     this.answerJob(jobId, RECEIPT);
   }
 
+  refuseTooLong(jobId: string): void {
+    this.answerJob(jobId, TOO_LONG);
+  }
+
   note(text: string): void {
     this.send("contextual_update", { type: "contextual_update", text });
   }
@@ -115,8 +119,8 @@ class ElevenLabsLine extends RelayLine {
     return "next-call";
   }
 
-  protected speak(update: SayUpdate): void {
-    this.send("user_message", { type: "user_message", text: reportOf(update) });
+  protected tellVoice(text: string): void {
+    this.send("user_message", { type: "user_message", text });
   }
 
   protected receive(data: RawData): void {
@@ -155,7 +159,7 @@ class ElevenLabsLine extends RelayLine {
       case "user_transcript": {
         const text = message.user_transcription_event?.user_transcript ?? "";
         this.log("in user_transcript");
-        if (isReport(text)) return;
+        if (isOurOwnMessageEchoed(text)) return;
         const turn = this.quiet ? this.personInterrupts() : this.personTurn?.answered === false ? this.personTurn : this.newPersonTurn();
         this.personSays(text, { turn, final: true });
         return this.personStops();
@@ -220,7 +224,7 @@ class ElevenLabsLine extends RelayLine {
       return;
     }
     const request = requestIn(parameters);
-    this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
+    this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
   }
 
   private answerJob(id: string, result: string): void {
@@ -297,6 +301,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       if (models) {
         const setup = { answering: models.answering.id, voice: models.voice.id, pause: input.pause, words: input.words };
         if (!isDeepStrictEqual(setup, facts.setup)) await fromAgent(setUpTakoAgent(apiUrl, input.key, used.id, facts, setup, signal));
+        if (facts.oldJobTool) await fromAgent(renewJobTool(apiUrl, input.key, facts.oldJobTool, signal));
       }
       let notAvailable = false;
       return openSocket({

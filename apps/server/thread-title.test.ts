@@ -76,7 +76,7 @@ describe("a Live call's title", () => {
   it("asks for it from the call's requests", () => {
     const prompt = threadTitlePrompt("what is the weather in Pune\nand tomorrow?", "call");
     expect(prompt.split("\n").slice(0, 3)).toEqual([
-      "Name the voice call below by what was asked on it.",
+      "Name the voice call below by what was asked on it, in the language the requests are written in.",
       "Reply with only a short title: 3 to 6 words, plain text, no quotes, no trailing period.",
       "Requests:",
     ]);

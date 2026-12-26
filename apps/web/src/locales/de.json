@@ -1250,7 +1250,6 @@
   "chat.assistant": "Assistent",
   "chat.webhookTask": "Webhook-Aufgabe",
   "chat.viewPayload": "Ereignis-Payload ansehen",
-  "chat.viaCall": "Per Anruf",
   "chat.callRecord.title": "Anruf mit {name}",
   "chat.callRecord.label": "Live-Anruf: {title}, {duration}",
   "chat.callRecord.approval": "{outcome}: {action}",

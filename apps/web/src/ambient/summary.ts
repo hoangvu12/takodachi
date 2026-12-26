@@ -10,6 +10,7 @@ import { plainPreviewText } from "@/lib/plain-preview";
 import { workingThreadId } from "@/components/SidebarWorkingStep";
 import { toolLabel, titledCard } from "@/components/ApprovalCard";
 import { lowerFirst } from "@/lib/lower-first";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 import { answersInOneTap, cardQuestions } from "@/components/QuestionCard";
 import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
@@ -67,7 +68,7 @@ export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars
   const said: AmbientMessage[] = [];
   for (let index = visible.length - 1; index >= 0 && said.length < limit; index--) {
     const message = visible[index]!;
-    if (message.kind !== "text" || isReceipt(message)) continue;
+    if (message.kind !== "text" || isReceipt(message) || saidOnACall(message)) continue;
     const raw = message.role === "user" ? splitTranscriptAttachments(message.text ?? "").display : message.text ?? "";
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;

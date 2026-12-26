@@ -62,6 +62,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { statusActivity } from "@/lib/activity-runs";
 import { stepsSinceAsk } from "@/lib/advanced-turns";  import { modelName } from "@/lib/model-label";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import { GlassBar, GlassScrollFrame } from "./GlassScrollFrame";
 import { useTranscriptViewport } from "@/hooks/use-transcript-viewport";
@@ -327,7 +328,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   );
   const [lastUserMessage, lastTypedMessage] = useMemo(() => {
     const said = messages.filter((m) => m.role === "user" && m.kind === "text" && !peerLine(m));
-    return [said.at(-1), said.findLast((m) => !m.reaction)];
+    return [said.at(-1), said.findLast((m) => !m.reaction && !saidOnACall(m))];
   }, [messages]);
   const lastTypedMessageHasAttachments = useMemo(() => {
     if (!lastTypedMessage?.text) return false;

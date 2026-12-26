@@ -1,9 +1,9 @@
 import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/gemini.ts";
-import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate } from "./contract.ts";
+import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep } from "./contract.ts";
 import { geminiAnswering, takesWords } from "./gemini-models.ts";
-import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, TOO_LONG, requestIn } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
@@ -97,6 +97,10 @@ class GeminiLine extends RelayLine {
     this.answerJob(jobId, RECEIPT, "WHEN_IDLE");
   }
 
+  refuseTooLong(jobId: string): void {
+    this.answerJob(jobId, TOO_LONG, "WHEN_IDLE");
+  }
+
   note(text: string): void {
     // Any client content interrupts the voice, so a quiet note waits for it too.
     this.atAPause(() => this.tell(noteOf(text), false));
@@ -106,8 +110,8 @@ class GeminiLine extends RelayLine {
     return "next-call";
   }
 
-  protected speak(update: SayUpdate): void {
-    this.tell(reportOf(update), true);
+  protected tellVoice(text: string): void {
+    this.tell(text, true);
   }
 
   protected receive(data: RawData): void {
@@ -130,7 +134,7 @@ class GeminiLine extends RelayLine {
         continue;
       }
       const request = requestIn(args);
-      this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
+      this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
     }
   }
 

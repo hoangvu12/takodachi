@@ -58,8 +58,10 @@ export interface CallLine {
   sound(pcm: Uint8Array): void;
   /** The job is with the bot: the voice goes on talking. */
   took(jobId: string): void;
+  refuseTooLong(jobId: string): void;
   /** To be heard. */
   say(update: SayUpdate): void;
+  typedInChat(text: string): void;
   /** For the voice to know, not to say. */
   note(text: string): void;
   /** The page's count of what was played before a cut. */
@@ -91,7 +93,7 @@ export type ServiceEvent =
   | { type: "voice-words"; turnId: string; text: string; final: boolean }
   | { type: "voice-stopped"; turnId: string }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
-  | { type: "job"; jobId: string; request?: string }
+  | { type: "job"; jobId: string; writtenTask?: string }
   | { type: "job-dropped"; jobId: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */

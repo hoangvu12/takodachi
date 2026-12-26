@@ -184,7 +184,7 @@ export function createTurnSends(deps: TurnSendsDeps) {
       const body = await ctx.readBody().catch(() => null) as Record<string, unknown> | null;
       const text = body?.text ?? "", endTurn = body?.end_turn === true;
       if (typeof text !== "string" || (!text.trim() && !endTurn)) return void ctx.json(ctx.res, 400, { error: "text must be the message to send." });
-      if (text.trim()) return void ctx.json(ctx.res, 200, deliver(ctx.threadId, { text, endTurn }));
+      if (text.trim()) return void ctx.json(ctx.res, 200, deliver(ctx.threadId, { text, endTurn, ...(body?.to === "call" ? { toCall: true as const } : {}) }));
       turnOf(ctx.threadId).endSent = true;
       return void ctx.json(ctx.res, 200, { text: "Turn ended, nothing sent." });
     },

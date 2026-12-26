@@ -42,6 +42,10 @@ describe("a landed reply and the working line", () => {
     expect(landedReply([reply, ask])).toBeUndefined();
   });
 
+  it("does not take words said on a call for a reply in the chat", () => {
+    expect(landedReply([ask, msg({ via: "call" })])).toBeUndefined();
+  });
+
   it("hides the line in the frame the reply lands, whatever the engine still calls the turn", () => {
     for (const phase of [undefined, "friendly:generic", "friendly:thinking", "friendly:chat.typing"]) {
       expect(replyHidesLine(0, phase)).toBe(true);

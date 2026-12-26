@@ -7,6 +7,7 @@ import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
 import { awayFromChat, chatInFront, noteChatInFront, onChatCoverChange } from "@/lib/chat-in-front";
 import { api, ApiError, snapshotArrays } from "./api";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 import { nudgeModelLists } from "@/lib/model-lists-fresh"; import { engineListPath, type EngineListRead } from "@/lib/engine-list-path";
 import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThreadOrder } from "./send-order";
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE } from "./boot-reads";
@@ -2732,7 +2733,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               queueId: frame.message.queueId,
             });
           }
-          if (frame.message?.role === "bot" && frame.message?.kind === "text") {
+          if (frame.message?.role === "bot" && frame.message?.kind === "text" && !saidOnACall(frame.message)) {
             const owner = speechOwner(stateRef.current, frame.threadId);
             spokenReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", owner, frame.message.id); callReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", callReplyOwner(frame.threadId), frame.message.id);
           }

@@ -57,9 +57,11 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     home = mkdtempSync(join(tmpdir(), "tako-voices-"));
     trace = join(home, "trace.log");
     mkdirSync(join(home, ".tako"));
+    const routes = join(home, "text-routes.json");
+    writeFileSync(routes, JSON.stringify({ "User: what is six times seven": "Say what six times seven is." }));
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { key }, features: { llmThreadTitles: false },
-      instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]) } },
+      instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } } },
     }));
     const port = await freePortBlock([0, 1]);
@@ -191,7 +193,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect(remote.openingInstructions).toContain(`You are ${bot.name}`);
     remote.person("what is six times seven", { delegate: "Six times seven" });
     await remote.asksToSay("42");
-    expect(await chatOf(bot.threadId)).toEqual(expect.arrayContaining([expect.objectContaining({ text: "what is six times seven", via: "call" }), expect.objectContaining({ text: "Six times seven is 42." })]));
+    expect(await chatOf(bot.threadId)).toEqual(expect.arrayContaining([expect.objectContaining({ text: direct ? "Say what six times seven is." : "Six times seven", via: "call" }), expect.objectContaining({ text: "Six times seven is 42." })]));
     expect((await request("POST", "/api/voice/call/end", { callId })).status).toBe(200);
     page.close();
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));

@@ -848,7 +848,6 @@
   "chat.assistant": "アシスタント",
   "chat.webhookTask": "Webhook のタスク",
   "chat.viewPayload": "イベントのペイロードを見る",
-  "chat.viaCall": "通話経由",
   "chat.callRecord.title": "{name}との通話",
   "chat.callRecord.label": "ライブ通話：{title}、{duration}",
   "chat.callRecord.approval": "{outcome}：{action}",

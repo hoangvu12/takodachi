@@ -825,7 +825,6 @@
   "chat.assistant": "Asystent",
   "chat.webhookTask": "Zadanie webhooka",
   "chat.viewPayload": "Pokaż dane zdarzenia",
-  "chat.viaCall": "Przez rozmowę",
   "chat.callRecord.title": "Rozmowa: {name}",
   "chat.callRecord.label": "Rozmowa na żywo: {title}, {duration}",
   "chat.callRecord.approval": "{outcome}: {action}",

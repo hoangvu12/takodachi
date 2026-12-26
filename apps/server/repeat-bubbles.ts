@@ -18,14 +18,14 @@ export function nearSameLine(a: string, b: string): boolean {
  * from a resumed or carried-on turn, or the same line in other words earlier in this very turn (a status line restated
  * after a tool call). Codex: "avoid duplicate user-visible messages within a turn or across turns". Someone asking
  * again gets the answer again. */
-export function repeatedBubble(path: readonly Pick<Message, "role" | "kind" | "text" | "at" | "from" | "turnId">[], text: string, now: number, botId?: string, turnId?: string): boolean {
+export function repeatedBubble(path: readonly Pick<Message, "role" | "kind" | "text" | "at" | "from" | "turnId" | "via">[], text: string, now: number, botId?: string, turnId?: string): boolean {
   const said = plain(text);
   if (!said) return false;
   for (let i = path.length - 1; i >= 0; i--) {
     const message = path[i]!;
     if (message.at < now - REPEAT_WINDOW_MS) return false;
     if (message.role === "user") return false;
-    if (message.role !== "bot" || message.kind !== "text" || (botId && message.from && message.from.botId !== botId)) continue;
+    if (message.role !== "bot" || message.kind !== "text" || message.via === "call" || (botId && message.from && message.from.botId !== botId)) continue;
     if (plain(message.text ?? "") === said) return true;
     if (turnId && message.turnId === turnId && nearSameLine(message.text ?? "", text)) return true;
   }

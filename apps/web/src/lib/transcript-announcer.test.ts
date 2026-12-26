@@ -132,6 +132,11 @@ describe("latestReply", () => {
     expect(latestReply(messages, () => "Pepper")?.id).toBe("a");
   });
 
+  it("leaves words the voice already said on a call to the call", () => {
+    const messages: Message[] = [text("a", "bot", "Answer."), { ...text("b", "bot", "Said aloud."), via: "call" }];
+    expect(latestReply(messages, () => "Pepper")?.id).toBe("a");
+  });
+
   it("skips activity rows and empty text", () => {
     const messages: Message[] = [
       text("a", "bot", "Answer."),

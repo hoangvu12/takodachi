@@ -1709,6 +1709,14 @@ describe("Store change stream", () => {
     expect(store.branchMessage(bot.threadId, line.id, "Yes, but tomorrow")).not.toHaveProperty("reaction");
   });
 
+  it("keeps a task from a call out of the chat when it is retried unchanged, and shows it once the person rewrote it", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    const task = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Check the mail.", via: "call", callId: "c1" });
+    expect(store.branchMessage(bot.threadId, task.id, "Check the mail.")).toMatchObject({ via: "call", callId: "c1" });
+    expect(store.branchMessage(bot.threadId, task.id, "Check the calendar.")).not.toHaveProperty("via");
+  });
+
   it("keeps one reaction per person: a new one replaces theirs, and nobody else's", () => {
     const store = new Store(selection);
     const bot = store.createBot();

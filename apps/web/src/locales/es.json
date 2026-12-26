@@ -1136,7 +1136,6 @@
   "chat.assistant": "Asistente",
   "chat.webhookTask": "Tarea de webhook",
   "chat.viewPayload": "Ver el contenido del evento",
-  "chat.viaCall": "Por llamada",
   "chat.callRecord.title": "Llamada con {name}",
   "chat.callRecord.label": "Llamada en vivo: {title}, {duration}",
   "chat.callRecord.approval": "{outcome}: {action}",

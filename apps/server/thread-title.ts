@@ -49,7 +49,7 @@ export type ThreadTitleSource = "first-message" | "conversation" | "call";
 const TITLE_PROMPT: Record<ThreadTitleSource, { ask: string; label: string }> = {
   "first-message": { ask: "Name the conversation that begins with the message below.", label: "Message:" },
   conversation: { ask: "Name the conversation below by what it is about now.", label: "Conversation:" },
-  call: { ask: "Name the voice call below by what was asked on it.", label: "Requests:" },
+  call: { ask: "Name the voice call below by what was asked on it, in the language the requests are written in.", label: "Requests:" },
 };
 
 export function threadTitlePrompt(text: string, source: ThreadTitleSource = "first-message"): string {

@@ -19,6 +19,10 @@ describe("turnShows", () => {
     expect(turnShows([ask, bot("Earlier reply", 0.5)], 2, "")).toBe(false);
   });
 
+  it("counts words said on a voice call as showing nothing", () => {
+    expect(turnShows([ask, { ...bot("The Falcon is lighter."), via: "call" }], 2, "")).toBe(false);
+  });
+
   it("counts a failure card, an attachment, or any other card", () => {
     expect(turnShows([ask, { role: "bot", kind: "activity", at: 3, tool: failedTurnTool("the engine crashed") }], 2, "")).toBe(true);
     expect(turnShows([ask, { role: "bot", kind: "text", at: 3, text: "", attachments: [{}] }], 2, "")).toBe(true);

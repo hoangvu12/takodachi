@@ -77,19 +77,34 @@ apps/web/src/lib/call/                 apps/server/voice/
   `GET /api/voice/services` says under `acts` where they do something. The agent Tako
   made at ElevenLabs is changed to match, at the start of the next call. An agent of
   the person's own keeps its models, its pause and its words.
-- **Handing over a job.** When the person asks for something the bot must do, the
-  service calls `delegate`. The words go into the chat as the person's own, marked
-  `via: "call"`, and the voice goes on talking. The bot's answer is told at a pause,
-  shortened to at most two sentences for a service that reads lines word for word.
+- **Handing over a job.** When the person says something that is for the bot, the
+  service calls `delegate` with the job written out: what to do and what to come back
+  with, in the person's language, with every limit they gave. The bot gets that and never
+  the words as they were heard. GPT-Live hands over without a text, so the bot's own AI
+  writes it from the call (`call-task.ts`); only when that fails do the heard words go.
+  A text over 8000 characters is refused, never cut, and the voice is asked to say it
+  more briefly. The voice goes on talking.
+- **What the bot answers.** It says the result on the call with `send_message` and
+  `to: "call"`, and posts in the chat only what was asked for there or what helps to see.
+  Both the job and what was said on the call are kept with `via: "call"`, which no chat,
+  preview, search or export shows. When the call is over or paused, the same send lands
+  in the chat. What the bot sends to the call is said whole. An answer that comes only in the chat
+  is told on the call as well, at a pause, shortened to at most two sentences for a service that reads lines word for word.
   An answer to an earlier request also arrives when it comes from a thread the bot
-  works on in the background.
+  works on in the background. An engine without `send_message` answers in the chat.
+- **Typed during a call.** It goes to the bot like any message and to the voice
+  (`CallLine.typedInChat`), which is told that the bot has it. The voice is only told that
+  there is a file or picture. With reading typed replies off, the voice gets nothing.
+- **After the call** the bot is woken once with a line no chat shows (`after-call.ts`):
+  the call is over, and the last things the person said since the last job, at most six.
+  It writes one short message when something is owed and otherwise ends in silence. It is
+  not woken after a call on which the person said nothing.
 - **Questions and approvals** are read out and answered by voice. A spoken yes or no
   for an approval must be clearly one, and is understood in English only. Words
   heard while the voice still sounds may be its echo and never count as consent.
 - **What was said** is kept on the home computer beside the chat, shown to people
-  only (`GET /api/voice/call/:id/words`), and deleted with the chat. The bot never
-  sees what the voice said. What the person said and the voice answered by itself
-  goes along with the next request, so the bot can follow it.
+  only (`GET /api/voice/call/:id/words`), and deleted with the chat. The bot reads none
+  of it, only the jobs and the last lines it is woken with.
 - **Talking over the voice** silences the page at once. The page reports how many
   milliseconds came out of the speaker, and the voice's words are cut to match. For
   a cut while sound is still arriving the kept words are an estimate.

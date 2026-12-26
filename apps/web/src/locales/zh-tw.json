@@ -817,7 +817,6 @@
   "chat.assistant": "助理",
   "chat.webhookTask": "Webhook 任務",
   "chat.viewPayload": "檢視事件酬載",
-  "chat.viaCall": "透過通話",
   "chat.showFull": "顯示完整訊息",
   "chat.showLess": "收合",
   "chat.generatedImage": "產生的圖片",

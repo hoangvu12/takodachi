@@ -159,10 +159,15 @@ class OpenAiLine implements CallLine {
   sound(): void {}
   /** GPT-Live says by itself that it is on a job. */
   took(): void {}
+  refuseTooLong(): void {}
   heard(): void {}
 
   say({ full, jobId }: SayUpdate): void {
     for (const content of commentaryChunks([full])) this.append("commentary", content, jobId);
+  }
+
+  typedInChat(text: string): void {
+    this.append("thinking", clampAppend(`Reply aloud now to what the user just typed in the chat. Your work has it already, so delegate it only if the user asked out loud for something that needs it: "${text}"`));
   }
 
   note(text: string): void {

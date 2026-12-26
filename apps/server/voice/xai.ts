@@ -1,7 +1,7 @@
 import type { RawData, WebSocket } from "ws";
 
-import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Speed, type Voice } from "./contract.ts";
-import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
+import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, TOO_LONG, requestIn } from "./job-tools.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
 import { datedShelf, modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type PersonTurn } from "./relay-line.ts";
@@ -82,6 +82,10 @@ class XaiLine extends RelayLine {
     this.answerJob(jobId, RECEIPT);
   }
 
+  refuseTooLong(jobId: string): void {
+    this.answerJob(jobId, TOO_LONG);
+  }
+
   note(text: string): void {
     this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("system", noteOf(text)) });
   }
@@ -100,8 +104,8 @@ class XaiLine extends RelayLine {
     return patch.language === undefined ? "now" : "next-call";
   }
 
-  protected speak(update: SayUpdate): void {
-    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("user", reportOf(update)) });
+  protected tellVoice(text: string): void {
+    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("user", text) });
     this.askForReply();
   }
 
@@ -170,7 +174,7 @@ class XaiLine extends RelayLine {
       return;
     }
     const request = requestIn(args);
-    this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
+    this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
   }
 
   private answerJob(id: string, output: string): void {

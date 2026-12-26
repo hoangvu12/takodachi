@@ -140,6 +140,7 @@ import { dirname, join } from "node:path";
 import { ownTurnText, runRoomHandoffAgent } from "./room-handoff-agent.ts";
 
 const SEND_ONLY_MARK = "Only send_message reaches";
+const ALOUD = "aloud: ";
 
 const mode = process.env.FAKE_CLAUDE_MODE ?? "happy";
 const streamCadence = (() => {
@@ -371,7 +372,7 @@ const spokenBySend = (obj: any) => {
   if (process.env.FAKE_CLAUDE_PLAIN_TEXT === "1" || obj.type !== "assistant" || typeof systemPrompt !== "string" || !systemPrompt.includes(SEND_ONLY_MARK) || obj.parent_tool_use_id || obj.error || obj.is_api_error_message ||
     obj.message?.model === "<synthetic>" || !Array.isArray(content)) return obj;
   return { ...obj, message: { ...obj.message, content: content.map((block: any) => block?.type === "text" && typeof block.text === "string" &&
-    block.text.trim() && block.text !== process.env.FAKE_CLAUDE_PLAIN_TEXT ? { type: "tool_use", id: `send-${process.pid}-${++sendCount}`, name: "mcp__agents__send_message", input: { text: block.text, end_turn: false } } : block) } };
+    block.text.trim() && block.text !== process.env.FAKE_CLAUDE_PLAIN_TEXT ? { type: "tool_use", id: `send-${process.pid}-${++sendCount}`, name: "mcp__agents__send_message", input: block.text.startsWith(ALOUD) ? { text: block.text.slice(ALOUD.length), to: "call", end_turn: false } : { text: block.text, end_turn: false } } : block) } };
 };
 const toolResultsSent: string[] = [];
 const out = (obj: any) => {

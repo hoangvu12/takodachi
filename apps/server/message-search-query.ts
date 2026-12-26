@@ -83,7 +83,7 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
     "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name FROM messages m " +
       `WHERE ${scope}${candidates}${afterLatestReset("m")} AND ((kind IN ('text', 'design') AND text IS NOT NULL AND ${holdsNeedle("text")}) ` +
       `   OR (kind = 'activity' AND tool_name IS NOT NULL AND tool_name NOT LIKE 'recovery:%' AND ${holdsNeedle("tool_name")})) ` +
-      "AND json_extract(json, '$.forModel') IS NULL " +
+      "AND json_extract(json, '$.forModel') IS NULL AND json_extract(json, '$.via') IS NOT 'call' " +
       "ORDER BY at DESC LIMIT ?",
   );
   const pattern = `%${needle.replace(/([\\%_])/g, "\\$1")}%`;

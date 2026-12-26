@@ -4,6 +4,7 @@ import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, noteClo
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 import { noteTurnEvent } from "@/state/turn-status"; import { noteContextEvent } from "@/state/live-context";
 import { noteReplyEvent, noteReplyLanded } from "@/state/live-reply";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
@@ -187,7 +188,7 @@ function tapLiveFrame(frame: ServerFrame): void {
     noteReplyEvent(frame.event);
     noteContextEvent(frame.event);
     recordRuntimeEvent(frame.event);
-  } else if (frame.kind === "message" && frame.message?.role === "bot" && frame.message?.kind === "text") {
+  } else if (frame.kind === "message" && frame.message?.role === "bot" && frame.message?.kind === "text" && !saidOnACall(frame.message)) {
     noteReplyLanded(frame.threadId, frame.message.id);
     recordBotTextMessage(frame.message, frame.threadId);
   }

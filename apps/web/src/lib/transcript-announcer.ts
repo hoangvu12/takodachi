@@ -2,6 +2,7 @@
 import { t } from "@/lib/i18n";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import type { Message } from "@/state/store";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 import { isCancelledTranscriptRow, isClientCancellation } from "../../../../packages/shared/client-cancel";
 
 export interface TranscriptSnapshot {
@@ -67,7 +68,7 @@ export function latestReply(
 ): TranscriptSnapshot["reply"] {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]!;
-    if (message.role === "bot" && message.kind === "text" && message.text?.trim() && !isCancelledTranscriptRow(message)) {
+    if (message.role === "bot" && message.kind === "text" && message.text?.trim() && !saidOnACall(message) && !isCancelledTranscriptRow(message)) {
       return { id: message.id, name: nameOf(message), text: message.text };
     }
   }

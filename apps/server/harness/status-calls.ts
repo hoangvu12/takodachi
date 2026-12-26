@@ -52,6 +52,7 @@ export function statusCallText(title: string | undefined, input: unknown): strin
 export interface SentMessage {
   text: string;
   endTurn: boolean;
+  toCall?: true;
 }
 
 export type SendCall = { kind: "other" } | { kind: "unreadable" } | { kind: "silent-end" } | ({ kind: "send" } & SentMessage);
@@ -63,7 +64,7 @@ export function sendCall(title: string | undefined, input: unknown): SendCall {
     if (!isRecord(value)) return { kind: "unreadable" };
     const text = value.text ?? "", endTurn = value.end_turn === true;
     if (typeof text !== "string") return { kind: "unreadable" };
-    if (text.trim()) return { kind: "send", text, endTurn };
+    if (text.trim()) return { kind: "send", text, endTurn, ...(value.to === "call" ? { toCall: true as const } : {}) };
     return { kind: endTurn ? "silent-end" : "unreadable" };
   };
   if (name === SEND_MESSAGE_TOOL) return message(args);
@@ -104,7 +105,7 @@ export type OwnCall = { kind: "typing"; frame: ProgressEvent } | { kind: "status
 export function sentEvent(base: Pick<RuntimeEvent, "provider" | "providerInstanceId" | "threadId" | "createdAt" | "turnId">, sent: SentMessage): RuntimeEvent {
   return {
     eventId: newId(), provider: base.provider, providerInstanceId: base.providerInstanceId, threadId: base.threadId, createdAt: base.createdAt,
-    turnId: base.turnId, type: "item.completed", itemType: "assistant_text", text: sent.text, sent: true, ...(sent.endTurn ? { endTurn: true as const } : {}),
+    turnId: base.turnId, type: "item.completed", itemType: "assistant_text", text: sent.text, sent: true, ...(sent.endTurn ? { endTurn: true as const } : {}), ...(sent.toCall ? { toCall: true as const } : {}),
   };
 }
 

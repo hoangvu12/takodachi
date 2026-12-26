@@ -105,7 +105,7 @@ export function queuedSteerSnapshot(ownsThread: (botId: string, threadId: string
   BotQueuedMessages {
   return Object.fromEntries([...queues]
     .filter(([threadId, entry]) => ownsThread(entry.botId, threadId))
-    .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId).map((item) => ({
+    .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId && item.via !== "call").map((item) => ({
       queueId: item.messageId, text: item.text, ...(item.runsAlone ? { runsAlone: true as const } : {}), ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
     }))]));
 }

@@ -803,6 +803,7 @@ export class Store {
       parentId: source.parentId ?? null,
       replyToId: source.replyToId,
       ...(source.reaction && source.text === text ? { reaction: source.reaction } : {}),
+      ...(source.via === "call" && source.text === text ? { via: source.via, callId: source.callId } : {}),
       ...(sendId ? { sendId } : {}),
       ...(sender ? { sender } : {}),
       ...(refs?.length ? { refs } : {}),

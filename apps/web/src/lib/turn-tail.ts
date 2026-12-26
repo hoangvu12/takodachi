@@ -1,4 +1,5 @@
 import type { Message } from "@/state/store";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 
 export function showWorkingDots(
   busy: boolean | undefined,
@@ -20,7 +21,7 @@ export function landedReply(messages: readonly Message[]): Message | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!;
     if (message.role === "user" && message.kind === "text" && !message.reaction) return undefined;
-    if (message.role === "bot" && message.kind === "text") return message;
+    if (message.role === "bot" && message.kind === "text" && !saidOnACall(message)) return message;
   }
   return undefined;
 }

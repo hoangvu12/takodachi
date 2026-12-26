@@ -564,13 +564,13 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * shown under the message. It is no row of the conversation: the model
    * never reads it as a bot turn. */
   quickReply?: string;
-  /** A person's line from outside the app (LineVia), or a bot's line that went out to a chat app. */
+  /** A person's line from outside the app (LineVia), or a bot's line that went out to a chat app or was said on a
+   * voice call. No client draws a "call" line. */
   via?: LineVia;
   /** A bot's line that chat app didn't take: it stays here only. */
   notSent?: import("./messengers.ts").MessengerPlatform;
-  /** The Live call a "call" line was spoken on (LiveCallState.callId). Set
-   * only on user messages with `via: "call"`; a turn's own messages point
-   * at their request through `requestMessageId` instead. */
+  /** The Live call a `via: "call"` line belongs to (LiveCallState.callId): a
+   * job handed over on it, or what the bot had said aloud there. */
   callId?: string;
   /** A user line somebody other than the bot's person wrote, in a chat app group: never the person's own words or
    * request. */

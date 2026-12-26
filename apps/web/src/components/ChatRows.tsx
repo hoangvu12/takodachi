@@ -57,6 +57,7 @@ import { BubbleEditor } from "./BubbleEditor";
 import { ReplyBlocks } from "./ReplyBlocks";
 import { webhookMessageView } from "@/lib/webhook-message";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
+import { saidOnACall } from "@/lib/hidden-chat-line";
 import { NewMessagesDivider } from "./NewMessagesDivider";
 import { EventRow, LINE_ACTION } from "./EventRow";
 import { eventOf, linesInARow, type EventLine } from "@/lib/event-of";
@@ -413,7 +414,7 @@ const ActivityChip = memo(function ActivityChip({ message, place }: { message: M
 const stableRowKey = (message: Message): string => message.sendId ? `send:${message.sendId}` : message.id;
 
 export function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean): boolean {
-  if (message.forModel || message.reaction || message.tool?.newSession) return true;
+  if (saidOnACall(message) || message.forModel || message.reaction || message.tool?.newSession) return true;
   if (isCancelledTranscriptRow(message) && message.tool?.name !== PERSON_STOPPED_TURN_NAME) return true;
   switch (richRowKind(message)) {
     case "activity":

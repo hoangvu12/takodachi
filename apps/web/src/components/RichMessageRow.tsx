@@ -74,8 +74,7 @@ export function UserLineNote({ message }: { message: Message }) {
     );
   }
   if (isMessengerPlatform(message.via)) return <span data-from-chat-app={message.via} className="mt-1 text-[11px] text-ink-tertiary">{t("chatApps.from", { app: MESSENGER_LABELS[message.via] })}</span>;
-  if (message.via !== "call") return null;
-  return <span className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.viaCall")}>{t("chat.viaCall")}</span>;
+  return null;
 }
 
 export function chatAppDelivery(message: Message): string | null {
