@@ -40,7 +40,7 @@ const EDGE = '[role="separator"][data-composer-resize]';
     const field = () => evaluate(`document.querySelector('${FIELD}').getBoundingClientRect().height`) as Promise<number>;
     const box = (selector: string) => evaluate(`(() => { const box = document.querySelector('${selector}').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2, top: box.top, height: box.height }; })()`) as Promise<{ x: number; y: number; top: number; height: number }>;
     const kept = () => evaluate(`localStorage.getItem("tako-composer-height")`) as Promise<string | null>;
-    const mouse = (type: string, x: number, y: number, extra: Record<string, unknown> = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1, ...extra });
+    const mouse = (type: string, x: number, y: number, extra: Record<string, unknown> = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !extra.buttons ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1, ...extra });
     const key = async (name: string, code: number) => {
       await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: name, code: name, windowsVirtualKeyCode: code });
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code: name, windowsVirtualKeyCode: code });
