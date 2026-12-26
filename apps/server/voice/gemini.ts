@@ -1,12 +1,15 @@
+import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import type { RawData, WebSocket } from "ws";
 
+import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/gemini.ts";
 import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep } from "./contract.ts";
 import { geminiAnswering, takesWords } from "./gemini-models.ts";
 import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, TOO_LONG, requestIn } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { modelToUse } from "./models.ts";
-import { RelayLine, type LineEars } from "./relay-line.ts";
+import { RelayLine, type LineEars, type TellVoice } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
 const LIVE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
@@ -20,6 +23,8 @@ const PAUSES: Readonly<Record<PauseStep, object | null>> = {
   normal: null,
   eager: { endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", silenceDurationMs: 500 },
 };
+/** ai.google.dev/gemini-api/docs/live-api/capabilities, read 2026-12-26: pictures go in as video frames, JPEG or PNG, at most one a second. */
+const PICTURES = ["image/jpeg", "image/png"], BETWEEN_PICTURES_MS = 1_000;
 const SILENCE = Buffer.alloc(3_200).toString("base64");
 
 export interface GeminiOptions {
@@ -72,6 +77,7 @@ function closedBy(code: number, reason: string, model: ListedModel): Exclude<Clo
 }
 
 class GeminiLine extends RelayLine {
+  override readonly takesPictures = PICTURES;
   private readonly jobs = new Map<string, string>();
   private leaving = false;
   /** The turn the person cut still ends with a "turnComplete". */
@@ -112,6 +118,15 @@ class GeminiLine extends RelayLine {
 
   protected tellVoice(text: string): void {
     this.tell(text, true);
+  }
+
+  protected override async showPictures(pictures: readonly TurnImageInput[]): Promise<TellVoice> {
+    for (const { path, mime: mimeType } of pictures) {
+      const data = await readFile(path, "base64");
+      this.send("realtimeInput video", { realtimeInput: { video: { data, mimeType } } });
+      await delay(BETWEEN_PICTURES_MS, undefined, { ref: false });
+    }
+    return (text) => this.tellVoice(text);
   }
 
   protected receive(data: RawData): void {

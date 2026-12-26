@@ -1,5 +1,6 @@
 import type { OpenCall, SayUpdate } from "./contract.ts";
 import { languageBrief } from "./languages.ts";
+import { HOW_TO_TAKE_TYPED, isTypedInChat } from "./typed-in-chat.ts";
 
 export const DELEGATE = {
   name: "delegate",
@@ -21,12 +22,11 @@ export const END_CALL = {
   parameters: { type: "object", properties: {} },
 } as const;
 
-const TYPED = "[Typed in the chat]";
 export const HOW_TO_DELEGATE = [
   "To delegate, say one short sentence that names the job and call the function delegate right after it: only the call starts the work. To hang up when the user asks for it, call the function end_call.",
   "Your work does not hear the call. All it gets is the request you write, so write the job itself, in the user's language: what to do or find out, what to come back with, every name, number and detail it needs, and every limit the user set. Write what the user means, not the sentence as it came in. Use their exact words only where the wording is part of the job: a name, a search phrase, a message to send. No recap of the conversation, and no steps nobody asked for.",
   "A correction or a new detail for a running job goes through delegate too. It is the same job, changed: never say that something new started. When the user wants the work stopped, the request is only the word stop.",
-  `A message that starts with ${TYPED} is what the user typed in the chat during the call. Your work has it already, so do not delegate it again unless the user asks for something out loud that needs it; then put the text or link into the request letter for letter. When it brings a file or picture, say that it came in and delegate to have it looked at. Never read a link aloud.`,
+  HOW_TO_TAKE_TYPED,
 ].join("\n");
 export const MAX_TASK_CHARS = 8_000;
 export const TOO_LONG = `Nothing was started: the request is over ${MAX_TASK_CHARS} characters. Say the same job more briefly, keep every limit the user set, and call delegate again now.`;
@@ -46,13 +46,7 @@ const REPORT_KIND: Readonly<Record<SayUpdate["kind"], string>> = {
 export const reportOf = ({ kind, full }: Pick<SayUpdate, "kind" | "full">): string => `${REPORT} ${REPORT_KIND[kind]} ${full}`;
 export const noteOf = (text: string): string => `[Note to yourself, not the user talking: do not answer it] ${text}`;
 
-const MAX_TYPED_CHARS_FOR_VOICE = 8_000;
-const ATTACHMENT = /<attached-(file|image|zip)\b[^>]*\/>/g;
-export const typedForVoice = (text: string): string => text
-  .replace(ATTACHMENT, (_tag, kind) => kind === "image" ? "(a picture that you cannot see)" : "(a file that you cannot open)")
-  .slice(0, MAX_TYPED_CHARS_FOR_VOICE);
-export const typedOf = (text: string): string => `${TYPED} ${text}`;
-export const isOurOwnMessageEchoed = (text: string): boolean => [REPORT, TYPED].some((mark) => text.trimStart().startsWith(mark));
+export const isOurOwnMessageEchoed = (text: string): boolean => text.trimStart().startsWith(REPORT) || isTypedInChat(text);
 
 const PACE = { slower: "Speak slowly.", normal: "", faster: "Speak fast." } as const;
 

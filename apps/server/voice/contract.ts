@@ -1,4 +1,5 @@
 import type { KeyVerdict, ModelUse, PauseStep, RefusedModel, Speed, SpeedChoice, Voice, VoiceModel, VoiceServiceId } from "../../../packages/shared/voice-services.ts";
+import type { TypedInChat } from "./typed-in-chat.ts";
 
 export type { KeyVerdict, PauseStep, Speed, SpeedChoice, Voice, VoiceServiceId };
 
@@ -61,7 +62,8 @@ export interface CallLine {
   refuseTooLong(jobId: string): void;
   /** To be heard. */
   say(update: SayUpdate): void;
-  typedInChat(text: string): void;
+  readonly takesPictures: readonly string[];
+  typedInChat(typed: TypedInChat): void;
   /** For the voice to know, not to say. */
   note(text: string): void;
   /** The page's count of what was played before a cut. */
@@ -94,7 +96,6 @@ export type ServiceEvent =
   | { type: "voice-stopped"; turnId: string }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
   | { type: "job"; jobId: string; writtenTask?: string }
-  | { type: "job-dropped"; jobId: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */
   | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; refusedModel?: RefusedModel };

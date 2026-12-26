@@ -6,23 +6,24 @@ import { commentaryChunks } from "../../../packages/shared/live-call.ts";
 import { signInWaits } from "../../../packages/shared/sign-in-request.ts";
 import type { CallStart, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { RefusedModel } from "../../../packages/shared/voice-services.ts";
-import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
+import type { LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
-import type { CallWords } from "./call-words.ts";
+import type { CallActivity, CallDeps, CallRespondResult, VoiceChoice } from "./call-deps.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError } from "./call-errors.ts";
 import { END_OF, endedFrame, soundOfEnded } from "./ended-call.ts";
 import { Heard } from "./heard.ts";
 import { withLastWords } from "./call-task.ts";
-import { MAX_TASK_CHARS, typedForVoice } from "./job-tools.ts";
+import { MAX_TASK_CHARS } from "./job-tools.ts";
+import { JobsOnTheWay } from "./jobs-on-the-way.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
+import { keptOf, typedForVoice } from "./typed-in-chat.ts";
 import { textHeard, textHeardBy, type VoiceTurn } from "./voice-turn.ts";
 
-export const TRAILING_WORDS_MS = 700;
 export const CONSENT_SETTLE_MS = 1_200;
 export const PROGRESS_INTERVAL_MS = 4_000;
 export const IDLE_CHECK_MS = 15_000;
@@ -37,35 +38,6 @@ const HEARD_ANSWER_MS = 1_000;
 const MAX_ERRORS = 5;
 const MAX_REVOKED_DEVICES = 200;
 const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
-
-export type CallActivity = "idle" | "working" | "waiting";
-export type CallSendResult = { kind: "started" | "steered"; messageId: string } | { kind: "queued"; queueId: string };
-export type CallRespondResult = { ok: true } | { ok: false; error: string };
-export type VoiceChoice = Pick<OpenCall, "voice" | "speed" | "language" | "picks" | "pause" | "words">;
-
-export interface CallDeps {
-  store: { onChange(listener: (change: StoreChange) => void): () => void };
-  send(input: { auth: RequestAuth; botId: string; threadId: string; text: string; callId: string }): Promise<CallSendResult>;
-  respond(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "allow" | "deny" | "answer"; message?: string; callId?: string }): Promise<CallRespondResult>;
-  queued(botId: string, threadId: string, queueId: string): boolean;
-  signedIn(auth: RequestAuth): boolean;
-  personKey(auth: RequestAuth): string | undefined;
-  activity(botId: string, threadId: string): CallActivity;
-  broadcast(frame: { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }): void;
-  service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
-  settings(): { readTypedReplies: boolean; idleMinutes: number };
-  voice(botId: string, service: CallService): VoiceChoice;
-  opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history" | "likely">;
-  language(threadId: string, choice: string): string | undefined;
-  speakable(text: string): string[];
-  gist(botId: string, answer: string): Promise<string>;
-  writeTask(botId: string, said: OpenCall["history"]): Promise<string | null>;
-  callEnded(input: { botId: string; threadId: string; saidSinceTask: readonly string[] }): void;
-  words: Pick<CallWords, "put">;
-  recordCall(input: { threadId: string; botName: string; record: LiveCallRecord }): void;
-  log(line: string): void;
-  now?(): number;
-}
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -99,7 +71,7 @@ interface Call {
   audibleUntil: number;
   cut: { turns: VoiceTurn[]; at: number; timer: Timer } | null;
   lastDecision: { at: number; copy: string } | null;
-  droppedJobs: Set<string>;
+  jobs: JobsOnTheWay;
   activeJob: string | undefined;
   lastProgressAt: number;
   lastActivityAt: number;
@@ -300,7 +272,7 @@ export class CallController {
       audibleUntil: 0,
       cut: null,
       lastDecision: null,
-      droppedJobs: new Set(),
+      jobs: new JobsOnTheWay(),
       activeJob: undefined,
       lastProgressAt: 0,
       lastActivityAt: now,
@@ -386,6 +358,8 @@ export class CallController {
     call.state.endReason = reason;
     if (trouble) call.state.trouble = trouble;
     if (refusedModel) call.state.refusedModel = refusedModel;
+    if (UNTOLD_ENDS.has(reason)) call.jobs.forget();
+    else call.jobs.handOverNow();
     for (const timer of call.timers) clearTimeout(timer);
     call.timers.clear();
     if (call.idleTimer) clearInterval(call.idleTimer);
@@ -398,7 +372,7 @@ export class CallController {
     if (this.call === call) this.call = null;
     this.emit(call);
     this.writeRecord(call, reason);
-    if (!UNTOLD_ENDS.has(reason) && (call.saidSinceTask.length || call.stats.sentToBot)) this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask });
+    if (!UNTOLD_ENDS.has(reason) && (call.saidSinceTask.length || call.stats.sentToBot)) call.jobs.whenAllAreWithTheBot(() => this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask }));
     const { errors, ...counts } = call.stats;
     this.deps.log(`[call] ended bot=${call.state.botId} service=${call.state.service} client=${call.state.client} seconds=${this.secondsOf(call)} ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(" ")} end=${reason} errors=${errors.join(",") || "none"}`);
   }
@@ -498,10 +472,7 @@ export class CallController {
         this.touch(call);
         if ((event.writtenTask?.length ?? 0) > MAX_TASK_CHARS) return call.line?.refuseTooLong(event.jobId);
         call.line?.took(event.jobId);
-        this.later(call, () => this.delegate(call, event.jobId, event.writtenTask), TRAILING_WORDS_MS);
-        return;
-      case "job-dropped":
-        call.droppedJobs.add(event.jobId);
+        call.jobs.add((callIsEnding) => (callIsEnding || call.goodbye ? this.handOverLast(call, event.jobId, event.writtenTask) : this.delegate(call, event.jobId, event.writtenTask)).catch(() => this.recordError(call, "internal")));
         return;
       case "hang-up-asked":
         this.sayGoodbye(call);
@@ -591,7 +562,7 @@ export class CallController {
   }
 
   private async delegate(call: Call, jobId: string, request: string | undefined): Promise<void> {
-    if (call.state.status !== "live" || call.goodbye || call.droppedJobs.delete(jobId)) return;
+    if (call.state.status !== "live" || call.goodbye) return;
     const { text: said, withoutEcho } = call.heard.take();
     if (spokenHangUp(withoutEcho) && spokenHangUp(said)) return this.sayGoodbye(call);
     const onlyYesOrNo = !request || spokenConsent(request, "live") !== null;
@@ -622,6 +593,13 @@ export class CallController {
     }
     call.activeJob = jobId;
     call.line?.note(LIVE_COPY.working);
+    await this.handOver(call, request, said, jobId);
+  }
+
+  private async handOverLast(call: Call, jobId: string, request: string | undefined): Promise<void> {
+    if ((call.goodbye && !request) || (call.approval && !call.approval.submitted)) return;
+    const { text: said } = call.heard.take();
+    if (spokenHangUp(request ?? said) || (!request && !said)) return;
     await this.handOver(call, request, said, jobId);
   }
 
@@ -746,8 +724,9 @@ export class CallController {
       } else if (!call.goodbye && this.typedByCaller(call, message)) {
         call.typedTexts.set(message.id, message.text ?? "");
         if (!this.deps.settings().readTypedReplies) return;
-        call.said.push({ who: "person", text: typedForVoice(message.text ?? "") });
-        call.line?.typedInChat(typedForVoice(message.text ?? ""));
+        const typed = typedForVoice(message.text ?? "", call.line?.takesPictures ?? []);
+        call.said.push({ who: "person", text: keptOf(typed) });
+        call.line?.typedInChat(typed);
       }
       return;
     }

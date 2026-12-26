@@ -14,8 +14,10 @@ import { startGeminiStandIn } from "./stand-in/gemini.ts";
 import { startOpenAiStandIn } from "./stand-in/openai.ts";
 import { SETTINGS_SENT } from "./stand-in/settings-sent.ts";
 import { startXaiStandIn } from "./stand-in/xai.ts";
+import type { TypedInChat } from "./typed-in-chat.ts";
 
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
+const typed = (text: string): TypedInChat => ({ text, pictures: [] });
 const SPOKEN = new Set<ServiceEvent["type"]>(["person-words", "voice-words"]);
 
 const stops: Array<() => Promise<unknown> | void> = [];
@@ -182,7 +184,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     const { line, remote, of, sees, talk } = await call({ standIn, service });
     remote.person("I will give you a link", { say: "Go ahead, I am waiting for it.", seconds: 1 });
     await sees(() => of("voice-words").length).toBeGreaterThan(0);
-    line.typedInChat("https://example.com/a?b=1&c=%20d");
+    line.typedInChat(typed("https://example.com/a?b=1&c=%20d"));
     await sees(() => talk().join(" / ").replaceAll("it. / voice: ", "it. ")).toBe("person: I will give you a link / voice: Go ahead, I am waiting for it. Here is what came back.");
     expect(remote.askedToSay).toEqual([expect.stringContaining("https://example.com/a?b=1&c=%20d")]);
     expect(of("cut-off")).toEqual([]);
@@ -216,7 +218,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await sees(() => of("closed")).toEqual([expect.objectContaining({ why })]);
     line.sound(new Uint8Array(320));
     line.say({ kind: "line", full: "Hello.", gist: "Hello.", when: "at-a-pause" });
-    line.typedInChat("Anyone?");
+    line.typedInChat(typed("Anyone?"));
     line.note("Nothing.");
     line.took("fc_1");
     line.close();

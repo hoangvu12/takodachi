@@ -41,6 +41,7 @@ interface AgentAnswer {
     tts?: { model_id?: string; agent_output_audio_format?: string };
     asr?: { user_input_audio_format?: string; keywords?: string[] };
     turn?: { turn_eagerness?: string };
+    conversation?: { file_input?: { enabled?: boolean } };
   };
   platform_settings?: {
     auth?: { enable_auth?: boolean };
@@ -59,6 +60,7 @@ export interface AgentFacts {
   setup: AgentSetup;
   toolIds: readonly string[];
   oldJobTool: string | undefined;
+  takesFiles: boolean;
 }
 
 type Saved = Pick<VoiceConfig, "elevenLabsUses" | "elevenLabsTako" | "elevenLabsOwn">;
@@ -124,6 +126,7 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     setup: { answering: config?.agent?.prompt?.llm, voice: config?.tts?.model_id, pause: config?.turn?.turn_eagerness ?? "normal", words: config?.asr?.keywords ?? [] },
     toolIds,
     oldJobTool: jobTool && jobTool.description !== DELEGATE.description ? jobTool.id : undefined,
+    takesFiles: config?.conversation?.file_input?.enabled !== false,
   };
 }
 
@@ -171,6 +174,15 @@ const takoAgent = (toolIds: readonly string[], { answering, voice, pause, words 
 
 export async function setUpTakoAgent(apiUrl: string, key: string, agentId: string, { toolIds }: AgentFacts, setup: AgentSetup, signal: AbortSignal): Promise<void> {
   await ask(apiUrl, key, "PATCH", `/agents/${encodeURIComponent(agentId)}`, { body: takoAgent(toolIds, setup), signal });
+}
+
+export async function addFile(apiUrl: string, key: string, conversation: string, file: File, signal: AbortSignal): Promise<string> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(`${apiUrl}/convai/conversations/${encodeURIComponent(conversation)}/files`, { method: "POST", redirect: "error", signal, headers: { "xi-api-key": key }, body });
+  const { file_id: id } = response.ok ? await response.json() as { file_id?: string } : {};
+  if (!id) throw new AgentTrouble("service");
+  return id;
 }
 
 export async function renewJobTool(apiUrl: string, key: string, toolId: string, signal: AbortSignal): Promise<void> {

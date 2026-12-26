@@ -7,10 +7,12 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError } from "./call-errors.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import type { CallActivity, CallDeps, VoiceChoice } from "./call-deps.ts";
 import {
-  CallController, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
-  type CallActivity, type CallDeps, type VoiceChoice,
+  CallController, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, PROGRESS_INTERVAL_MS,
 } from "./controller.ts";
+import { TRAILING_WORDS_MS } from "./jobs-on-the-way.ts";
+import type { TypedInChat } from "./typed-in-chat.ts";
 
 const owner: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
 const session = (id: string): RequestAuth => ({
@@ -26,6 +28,7 @@ class ScriptedLine implements CallLine {
   readonly answer = "answer-sdp";
   readonly said: SayUpdate[] = [];
   readonly notes: string[] = [];
+  readonly takesPictures = [];
   readonly typedIn: string[] = [];
   readonly taken: string[] = [];
   readonly tooLong: string[] = [];
@@ -38,7 +41,7 @@ class ScriptedLine implements CallLine {
   took(jobId: string) { this.taken.push(jobId); }
   refuseTooLong(jobId: string) { this.tooLong.push(jobId); }
   say(update: SayUpdate) { this.said.push(update); }
-  typedInChat(text: string) { this.typedIn.push(text); }
+  typedInChat({ text }: TypedInChat) { this.typedIn.push(text); }
   note(text: string) { this.notes.push(text); }
   heard(turnId: string, ms: number) { this.heardMs.push([turnId, ms]); }
   change(patch: { language?: string }) { this.changes.push(patch); return patch.language ? "next-call" as const : "now" as const; }
@@ -660,15 +663,6 @@ describe("work handed to the bot", () => {
     expect(t.line().said).toEqual([expect.objectContaining({ jobId: "j1", full: LIVE_COPY.notHeard })]);
   });
 
-  it("does not hand over a job the service took back", async () => {
-    const t = await onCall();
-    t.hear("book the flight");
-    t.line().tell({ type: "job", jobId: "j1" });
-    t.line().tell({ type: "job-dropped", jobId: "j1" });
-    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS + 1);
-    expect(t.send).not.toHaveBeenCalled();
-  });
-
   it("says only the bot's final answer, once, for the job it answers", async () => {
     const t = await onCall();
     t.hear("check my mail");
@@ -894,15 +888,49 @@ describe("telling the bot that the call ended", () => {
     expect(t.callEnded.mock.calls[0]![0].saidSinceTask).toEqual(["check my mail"]);
   });
 
+  it("comes after a job handed over just before the hang-up, and leaves out the words that job was for", async () => {
+    const t = await onCall();
+    let arrives = () => {};
+    t.send.mockImplementationOnce(() => new Promise((resolve) => { arrives = () => resolve({ kind: "started", messageId: "m1" }); }));
+    t.hear("check my mail");
+    t.line().tell({ type: "job", jobId: "j1", writtenTask: "Check the mail." });
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS / 2);
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.sent()).toEqual(["Check the mail."]);
+    expect(t.callEnded).not.toHaveBeenCalled();
+    arrives();
+    await t.settle();
+    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [] }]]);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.sent()).toEqual(["Check the mail."]);
+  });
+
+  it("waits for a job that is still being written for a voice that writes none", async () => {
+    let written = (_text: string) => {};
+    const t = await onCall({ writeTask: () => new Promise((resolve) => { written = resolve; }) });
+    t.hear("check my mail");
+    await t.ask("j1");
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.callEnded).not.toHaveBeenCalled();
+    written("Check the mail for news from Sam.");
+    await t.settle();
+    expect(t.sent()).toEqual(["Check the mail for news from Sam."]);
+    expect(t.callEnded).toHaveBeenCalledOnce();
+  });
+
   it("does not happen when nothing was said, or the chat is gone", async () => {
     const silent = await onCall();
     silent.controller.end(silent.controller.current()!.callId);
     expect(silent.callEnded).not.toHaveBeenCalled();
     const gone = await onCall();
     gone.hear("check my mail");
+    gone.line().tell({ type: "job", jobId: "j1", writtenTask: "Check the mail." });
     gone.emit({ type: "thread.deleted", threadId: "t1" } as StoreChange);
-    await gone.settle();
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
     expect(gone.controller.current()).toBeNull();
+    expect(gone.sent()).toEqual([]);
     expect(gone.callEnded).not.toHaveBeenCalled();
   });
 });
@@ -918,6 +946,26 @@ describe("hanging up by voice", () => {
     expect(t.send).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(GOODBYE_MS);
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
+  });
+
+  it("sends the bot no job that only asks to hang up, also when the call is ended by hand right after", async () => {
+    const t = await onCall();
+    t.hear("hang up");
+    t.line().tell({ type: "job", jobId: "j1" });
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.sent()).toEqual([]);
+  });
+
+  it.each([["job", "hang-up"], ["hang-up", "job"]] as const)("still hands over the job of the sentence that also asked to hang up, when the service tells the %s before the %s", async (...order) => {
+    const t = await onCall();
+    t.hear("check my mail and then hang up");
+    for (const one of order) t.line().tell(one === "job" ? { type: "job", jobId: "j1", writtenTask: "Check the mail." } : { type: "hang-up-asked" });
+    await vi.advanceTimersByTimeAsync(GOODBYE_MS);
+    expect(t.sent()).toEqual(["Check the mail."]);
+    expect(t.said()).toEqual([LIVE_COPY.goodbye]);
+    expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
+    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [] }]]);
   });
 
   it("does the same when the service itself noticed the request", async () => {
@@ -1054,6 +1102,16 @@ describe("the bot's questions", () => {
     t.hear("yes");
     await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
     expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("grants nothing and hands nothing over when the call ends right after a yes that came with a job", async () => {
+    const t = await asked(approval());
+    t.hear("yes");
+    t.line().tell({ type: "job", jobId: "j1", writtenTask: "Yes, go ahead." });
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS + CONSENT_SETTLE_MS);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.send).not.toHaveBeenCalled();
   });
 
   it.each([["is refused", async () => ({ ok: false as const, error: "The bot is not running." })], ["throws", async () => { throw new Error("store offline"); }]])("lets the person answer again when saving %s", async (_how, fail) => {

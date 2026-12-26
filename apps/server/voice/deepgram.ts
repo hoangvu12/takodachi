@@ -3,10 +3,11 @@ import { WebSocket, type RawData } from "ws";
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
-import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, TOO_LONG, requestIn, typedOf, isOurOwnMessageEchoed } from "./job-tools.ts";
+import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, TOO_LONG, requestIn, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, languageBrief, publishedCode, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
+import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
 import { wordsIn, wordsWithin } from "./words.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
@@ -152,6 +153,8 @@ class DeepgramLine implements CallLine {
     this.keepAlive.unref();
   }
 
+  readonly takesPictures = [];
+
   sound(pcm: Uint8Array): void {
     if (this.over || this.ws.readyState !== WebSocket.OPEN) return;
     this.lastSentAt = Date.now();
@@ -171,8 +174,8 @@ class DeepgramLine implements CallLine {
     this.sayNext();
   }
 
-  typedInChat(text: string): void {
-    this.toSay.push({ type: "InjectUserMessage", content: typedOf(text) });
+  typedInChat(typed: TypedInChat): void {
+    this.toSay.push({ type: "InjectUserMessage", content: typedOf(typed) });
     this.sayNext();
   }
 
@@ -224,9 +227,6 @@ class DeepgramLine implements CallLine {
       case "ConversationText": return this.receiveWords(message);
       case "AgentAudioDone": return this.endTurn();
       case "FunctionCallRequest": return this.receiveCalls(message);
-      case "FunctionCallCancelled":
-        for (const { id } of message.functions ?? []) if (id && this.jobs.delete(id)) this.on({ type: "job-dropped", jobId: id });
-        return;
       case "InjectionRefused": return this.sayAgain();
       case "Warning":
         if (message.code?.startsWith("INJECT_AGENT_MESSAGE_DURING_")) this.sayAgain();

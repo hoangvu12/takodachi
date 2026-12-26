@@ -31,6 +31,7 @@ export abstract class StandInCall {
   readonly askedToSay: string[] = [];
   readonly toldQuietly: string[] = [];
   readonly jobsTaken: string[] = [];
+  readonly pictures: Array<{ mimeType: string; data: string }> = [];
   openingInstructions = "";
   microphoneBytes = 0;
   personTalking = false;
@@ -227,10 +228,20 @@ export const answer = (response: ServerResponse, status: number, body: unknown =
   response.end(JSON.stringify(body));
 };
 
-export async function bodyOf(request: IncomingMessage): Promise<Message> {
+async function bytesOf(request: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk as Buffer);
-  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) as Message : {};
+  return Buffer.concat(chunks);
+}
+
+export async function bodyOf(request: IncomingMessage): Promise<Message> {
+  const bytes = await bytesOf(request);
+  return bytes.length ? JSON.parse(bytes.toString("utf8")) as Message : {};
+}
+
+export async function fileIn(request: IncomingMessage): Promise<File> {
+  const form = await new Response(new Uint8Array(await bytesOf(request)), { headers: { "content-type": request.headers["content-type"] ?? "" } }).formData();
+  return form.get("file") as File;
 }
 
 export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, wrongKey = [401], opens, refuseAfterOpening, call: callOn, env, listedButRefused = new Set() }: {

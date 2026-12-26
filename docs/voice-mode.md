@@ -83,7 +83,10 @@ apps/web/src/lib/call/                 apps/server/voice/
   the words as they were heard. GPT-Live hands over without a text, so the bot's own AI
   writes it from the call (`call-task.ts`); only when that fails do the heard words go.
   A text over 8000 characters is refused, never cut, and the voice is asked to say it
-  more briefly. The voice goes on talking.
+  more briefly. The voice goes on talking. A job goes to the bot while the call runs,
+  0.7 seconds after the voice handed it over (`jobs-on-the-way.ts`), so that the last words
+  of the sentence still count for a hang-up, a yes or no, or an answer. One that waits when
+  the call ends goes at once, unless an approval is still open.
 - **What the bot answers.** It says the result on the call with `send_message` and
   `to: "call"`, and posts in the chat only what was asked for there or what helps to see.
   Both the job and what was said on the call are kept with `via: "call"`, which no chat,
@@ -93,10 +96,14 @@ apps/web/src/lib/call/                 apps/server/voice/
   An answer to an earlier request also arrives when it comes from a thread the bot
   works on in the background. An engine without `send_message` answers in the chat.
 - **Typed during a call.** It goes to the bot like any message and to the voice
-  (`CallLine.typedInChat`), which is told that the bot has it. The voice is only told that
-  there is a file or picture. With reading typed replies off, the voice gets nothing.
+  (`CallLine.typedInChat`), which is told that the bot has it. The voice gets up to
+  40,000 characters, OpenAI's in several appends, and the first two pictures where its
+  service takes them on a running call: Gemini (JPEG and PNG) and ElevenLabs, when the
+  agent's model takes pictures and the agent takes files. Of any other picture, and of a
+  file, it is told that there is one. With reading typed replies off, the voice gets nothing.
 - **After the call** the bot is woken once with a line no chat shows (`after-call.ts`):
   the call is over, and the last things the person said since the last job, at most six.
+  A job that was still on its way goes first.
   It writes one short message when something is owed and otherwise ends in silence. It is
   not woken after a call on which the person said nothing.
 - **Questions and approvals** are read out and answered by voice. A spoken yes or no

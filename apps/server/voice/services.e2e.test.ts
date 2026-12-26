@@ -1,11 +1,12 @@
 // POSIX-gated: the fake engine is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts";
 import { VOICE_SERVICE_IDS, type ModelChoices, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
@@ -198,6 +199,71 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     page.close();
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));
   }, 60_000);
+
+  describe("a typed message", () => {
+    const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const SEEN = "(a picture that you see)", UNSEEN = "(a picture that you cannot see)";
+    const picture = (nth: number) => {
+      const bytes = Buffer.concat([Buffer.from(PIXEL, "base64"), Buffer.from([nth])]), folder = join(home, ".tako", "attachments"), path = join(folder, `${randomUUID()}.png`);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(path, bytes);
+      return { tag: `<attached-image path="${path}" />`, received: { mimeType: "image/png", data: bytes.toString("base64") } };
+    };
+    let hangUp = async () => {};
+    afterEach(() => hangUp());
+    const callThrough = async (id: VoiceServiceId) => {
+      await saveKeys();
+      await settle({ callService: id });
+      const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } };
+      await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "claude", model: "claude-fake" } });
+      const opening = standIns[id].nextCall();
+      const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...(id === "openai" ? { offer: OFFER } : {}) })).body;
+      const page = await openSocket(`/api/voice/call/${callId}/sound`, base), remote = await opening;
+      hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); page.close(); };
+      return {
+        remote,
+        type: async (text: string) => expect((await request("POST", `/api/bots/${bot.id}/messages`, { text, sendId: randomUUID() })).status).toBeLessThan(300),
+      };
+    };
+    const withAgent = async (answering: string | null, change: (agent: Record<string, any>) => void = () => {}) => {
+      await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
+      await settle({ models: { elevenlabs: { answering } } });
+      change([...elevenLabs.account.agents.values()].at(-1)!);
+    };
+
+    it.each([["deepgram", 0, 0], ["gemini", 1, 2], ["elevenlabs", 1, 2], ["openai", 0, 0], ["xai", 0, 0]] as const)("brings its pictures to %s as far as that service takes them, at most two, and says how many it cannot see", async (id, ofOne, ofThree) => {
+      if (id === "elevenlabs") await withAgent("claude-sonnet-5-5");
+      const { remote, type } = await callThrough(id);
+      const [first, ...others] = [picture(1), picture(2), picture(3), picture(4)] as const;
+      await type(`What is this?\n${first.tag}`);
+      const one = await remote.asksToSay("What is this?");
+      expect(remote.pictures).toEqual([first.received].slice(0, ofOne));
+      expect([one.split(SEEN).length - 1, one.split(UNSEEN).length - 1]).toEqual([ofOne, 1 - ofOne]);
+      expect(one).not.toContain("attachments");
+      await type(`And these?\n${others.map(({ tag }) => tag).join("\n")}`);
+      const three = await remote.asksToSay("And these?");
+      expect(remote.pictures.slice(ofOne)).toEqual(others.map(({ received }) => received).slice(0, ofThree));
+      expect([three.split(SEEN).length - 1, three.split(UNSEEN).length - 1]).toEqual([ofThree, 3 - ofThree]);
+    }, 60_000);
+
+    it.each([["its model takes none", null, undefined], ["the agent takes no files", "claude-sonnet-5-5", (agent: Record<string, any>) => { agent.conversation_config.conversation = { file_input: { enabled: false } }; }]] as const)("tells an ElevenLabs agent that there is a picture when %s", async (_why, answering, change) => {
+      await withAgent(answering, change);
+      const { remote, type } = await callThrough("elevenlabs");
+      await type(`What is this?\n${picture(1).tag}`);
+      expect(await remote.asksToSay("What is this?")).toContain(UNSEEN);
+      expect(remote.pictures).toEqual([]);
+    }, 30_000);
+
+    it.each(VOICE_SERVICE_IDS)("reaches %s up to 40,000 characters", async (id) => {
+      if (id === "elevenlabs") await withAgent(null);
+      const { remote, type } = await callThrough(id);
+      const text = Array.from({ length: 6_000 }, (_, at) => `word${at}`).join(" "), kept = text.slice(0, 40_000).trim();
+      await type(text);
+      const last = await remote.asksToSay(kept.slice(-60));
+      const received = id === "openai" ? [...remote.toldQuietly.filter((part) => part.includes("is typing a long text")), last].map((part) => /"([^"]*)"$/.exec(part)![1]).join(" ") : last;
+      expect(/word0 .*/s.exec(received)![0]).toBe(kept);
+    }, 60_000);
+  });
 
   const saveKeys = async () => expect((await request("PUT", "/api/config", { tts: { deepgramKey: key, geminiKey: key }, openai: { key }, xai: { key } })).status).toBe(200);
   const modelsAt = async (path: string) => (await request("GET", `/api/voice/services/${path}`)).body as VoiceModels;

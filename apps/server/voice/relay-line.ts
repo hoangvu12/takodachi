@@ -1,11 +1,14 @@
 import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
-import { reportOf, typedOf } from "./job-tools.ts";
+import type { TurnImageInput } from "../contracts.ts";
+import { reportOf } from "./job-tools.ts";
 import { closeSocket, withoutSecrets } from "./service-socket.ts";
+import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
 
+export type TellVoice = (text: string) => void;
 interface VoiceTurn { readonly id: string; text: string }
 export interface PersonTurn { readonly id: string; text: string; answered: boolean }
 
@@ -15,6 +18,7 @@ export interface LineEars {
 }
 
 export abstract class RelayLine implements CallLine {
+  readonly takesPictures: readonly string[] = [];
   protected readonly ws: WebSocket;
   protected readonly on: (event: ServiceEvent) => void;
   protected readonly log: (line: string) => void;
@@ -27,6 +31,7 @@ export abstract class RelayLine implements CallLine {
   private playsUntil = 0;
   private readonly waiting: Array<() => void> = [];
   private pause: ReturnType<typeof setTimeout> | null = null;
+  private typing: Promise<void> = Promise.resolve();
   private failure: { why: CloseReason; detail: string } | null = null;
   private closing = false;
   private over = false;
@@ -55,11 +60,18 @@ export abstract class RelayLine implements CallLine {
   say(update: SayUpdate): void {
     const speak = () => this.askToSpeak(reportOf(update));
     if (update.when === "now") speak();
-    else this.atAPause(speak);
+    else void this.typing.then(() => this.atAPause(speak));
   }
 
-  typedInChat(text: string): void {
-    this.atAPause(() => this.askToSpeak(typedOf(text)));
+  typedInChat(typed: TypedInChat): void {
+    this.typing = this.typing.then(async () => {
+      const tell = typed.pictures.length ? await this.showPictures(typed.pictures).catch(() => null) : null;
+      this.atAPause(() => this.askToSpeak(typedOf(typed, tell !== null), tell ?? undefined));
+    });
+  }
+
+  protected async showPictures(_pictures: readonly TurnImageInput[]): Promise<TellVoice | null> {
+    return null;
   }
 
   close(): void {
@@ -68,9 +80,9 @@ export abstract class RelayLine implements CallLine {
     closeSocket(this.ws);
   }
 
-  private askToSpeak(text: string): void {
+  private askToSpeak(text: string, tell: TellVoice = (words) => this.tellVoice(words)): void {
     this.replyDue = Date.now() + REPLY_START_GRACE_MS;
-    this.tellVoice(text);
+    tell(text);
   }
 
   protected atAPause(then: () => void): void {

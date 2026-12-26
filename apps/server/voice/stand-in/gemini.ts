@@ -76,6 +76,7 @@ export class GeminiStandInCall extends StandInCall {
     }
     if (!this.setup) return this.ws.close(1007, "The first message must be setup.");
     if (realtimeInput?.audio) this.hear(Buffer.from(realtimeInput.audio.data, "base64"));
+    if (realtimeInput?.video) this.pictures.push(realtimeInput.video);
     if (clientContent) {
       if (this.talking) {
         this.hush();

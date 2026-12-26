@@ -1,18 +1,20 @@
 import { WebSocket } from "ws";
 
-import { clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
+import { appendsOf, clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
 import { checkProviderKey } from "../provider-key-check.ts";
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { briefOf } from "./job-tools.ts";
 import { modelToUse } from "./models.ts";
 import { isAboutTheModel, OPENAI_ANSWERING } from "./openai-models.ts";
 import { OPENAI_VOICES } from "./openai-voices.ts";
+import { inWords, type TypedInChat } from "./typed-in-chat.ts";
 import { closeSocket, jsonIn, OPEN_TIMEOUT_MS, openSocket, refusedBy, traceSince } from "./service-socket.ts";
 
 const API_URL = "https://api.openai.com";
 /** developers.openai.com/api/docs/guides/live-conversations, read 2026-12-26: a call that says nothing gets "medium". */
 const PAUSES: Readonly<Record<PauseStep, object>> = { patient: { speech_eagerness: "low" }, normal: {}, eager: { speech_eagerness: "high" } };
 const NEW_TURN_AFTER_MS = 1_500;
+const ROOM_FOR_WHAT_IT_IS = 200;
 const ECHO_LAG_MS = 300;
 const SESSION_CLOSED_WAIT_MS = 2_000;
 const LATE_ANSWER_MS = 120_000;
@@ -130,6 +132,7 @@ const newSide = (who: Side["who"]): Side => ({ who, id: "", text: "", startMs: 0
 
 class OpenAiLine implements CallLine {
   readonly answer: string;
+  readonly takesPictures = [];
   private readonly ws: WebSocket;
   private readonly on: (event: ServiceEvent) => void;
   private readonly log: (line: string) => void;
@@ -166,8 +169,10 @@ class OpenAiLine implements CallLine {
     for (const content of commentaryChunks([full])) this.append("commentary", content, jobId);
   }
 
-  typedInChat(text: string): void {
-    this.append("thinking", clampAppend(`Reply aloud now to what the user just typed in the chat. Your work has it already, so delegate it only if the user asked out loud for something that needs it: "${text}"`));
+  typedInChat(typed: TypedInChat): void {
+    const parts = appendsOf(inWords(typed), ROOM_FOR_WHAT_IT_IS), last = parts.pop() ?? "";
+    for (const [at, part] of parts.entries()) this.append("thinking", `The user is typing a long text in the chat, part ${at + 1} of ${parts.length + 1}. Wait for the last part: "${part}"`);
+    this.append("thinking", `Reply aloud now to what the user just typed in the chat${parts.length ? `, this last part and the ${parts.length} before it` : ""}. Your work has it already, so delegate it only if the user asked out loud for something that needs it: "${last}"`);
   }
 
   note(text: string): void {

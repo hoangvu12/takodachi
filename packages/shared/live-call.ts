@@ -47,11 +47,13 @@ export function commentaryChunks(utterances: string[]): string[] {
   return chunks;
 }
 
-function splitLong(text: string): string[] {
+export const appendsOf = (text: string, bytesKeptFree: number): string[] => splitLong(text.replace(/\s+/g, " ").trim(), APPEND_BYTE_LIMIT - bytesKeptFree);
+
+function splitLong(text: string, limit = APPEND_BYTE_LIMIT): string[] {
   const out: string[] = [];
   let rest = text;
-  while (bytes(rest) > APPEND_BYTE_LIMIT) {
-    const window = bytePrefix(rest, APPEND_BYTE_LIMIT);
+  while (bytes(rest) > limit) {
+    const window = bytePrefix(rest, limit);
     const sentence = Math.max(window.lastIndexOf(". "), window.lastIndexOf("! "), window.lastIndexOf("? "));
     const space = window.lastIndexOf(" ");
     const cut = sentence > window.length / 2 ? sentence + 1 : space > 0 ? space : window.length;

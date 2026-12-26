@@ -1,14 +1,17 @@
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { RawData, WebSocket } from "ws";
 
+import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/elevenlabs.ts";
 import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
-import { AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
-import { ELEVENLABS_VOICE, elevenLabsAnswering } from "./elevenlabs-models.ts";
+import { addFile, AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { ELEVENLABS_VOICE, elevenLabsAnswering, seesPictures } from "./elevenlabs-models.ts";
 import { briefOf, END_CALL, ENDING, RECEIPT, TOO_LONG, requestIn, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
-import { RelayLine, type LineEars } from "./relay-line.ts";
+import { RelayLine, type LineEars, type TellVoice } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
@@ -26,6 +29,8 @@ const AGENT_NOT_AVAILABLE = 3000;
 /** With this, 1008 and nothing else said, ElevenLabs closes a call whose voice model it does not hold calls with, just after it began (seen 2026-12-26, in no docs). */
 const VOICE_MODEL_NOT_TAKEN = /^Invalid message received/;
 const CREDITS_ANSWER_MS = 5_000;
+const PICTURES_ANSWER_MS = 10_000;
+const PICTURES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const QUIET_MS = 1_500;
 
 export interface ElevenLabsOptions {
@@ -37,7 +42,7 @@ export interface ElevenLabsOptions {
 
 type ServerMessage = {
   type?: string;
-  conversation_initiation_metadata_event?: { agent_output_audio_format?: string; user_input_audio_format?: string };
+  conversation_initiation_metadata_event?: { conversation_id?: string; agent_output_audio_format?: string; user_input_audio_format?: string };
   ping_event?: { event_id?: number };
   audio_event?: { audio_base_64?: string; event_id?: number };
   user_transcription_event?: { user_transcript?: string };
@@ -72,6 +77,7 @@ const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages 
   };
 };
 
+type UploadPictures = (pictures: readonly TurnImageInput[]) => Promise<string[] | null>;
 interface AgentModels { answering: ListedModel; voice: ListedModel }
 
 class ElevenLabsLine extends RelayLine {
@@ -85,9 +91,13 @@ class ElevenLabsLine extends RelayLine {
   private loudAt = 0;
   private readonly models: AgentModels | null;
   private begun = false;
+  override readonly takesPictures: readonly string[];
+  private readonly upload: UploadPictures;
 
-  constructor(ws: WebSocket, ears: LineEars, rates: { input: number; output: number }, models: AgentModels | null) {
+  constructor(ws: WebSocket, ears: LineEars, rates: { input: number; output: number }, models: AgentModels | null, { takesFiles, upload }: { takesFiles: boolean; upload: UploadPictures }) {
     super(ws, ears, OUTPUT_RATE);
+    this.takesPictures = takesFiles ? PICTURES : [];
+    this.upload = upload;
     this.models = models;
     this.hearAt = createResampler(INPUT_RATE, rates.input);
     this.speakAt = createResampler(rates.output, OUTPUT_RATE);
@@ -121,6 +131,13 @@ class ElevenLabsLine extends RelayLine {
 
   protected tellVoice(text: string): void {
     this.send("user_message", { type: "user_message", text });
+  }
+
+  protected override async showPictures(pictures: readonly TurnImageInput[]): Promise<TellVoice | null> {
+    const files = await this.upload(pictures);
+    return files && ((text) => this.send("multimodal_message", {
+      type: "multimodal_message", text: { type: "user_message", text }, files: files.map((file_id) => ({ type: "file_input", file_id })),
+    }));
   }
 
   protected receive(data: RawData): void {
@@ -319,9 +336,14 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
             const message = jsonIn<ServerMessage>(data);
             if (message?.type === "client_error") throw new CallRefused(troubleIn(`${message.error_event?.error_name} ${message.error_event?.message}`) ?? "service", "client_error");
             if (message?.type !== "conversation_initiation_metadata") return undefined;
-            const { agent_output_audio_format: output, user_input_audio_format: heard } = message.conversation_initiation_metadata_event ?? {};
+            const { conversation_id: conversation, agent_output_audio_format: output, user_input_audio_format: heard } = message.conversation_initiation_metadata_event ?? {};
+            const upload: UploadPictures = async (pictures) => {
+              const inTime = AbortSignal.timeout(PICTURES_ANSWER_MS);
+              if (!await seesPictures(apiUrl, input.key, models?.answering.id ?? facts.setup.answering, inTime)) return null;
+              return Promise.all(pictures.map(async ({ path, mime }) => addFile(apiUrl, input.key, conversation!, new File([await readFile(path)], basename(path), { type: mime }), inTime)));
+            };
             return () => {
-              const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE }, models);
+              const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE }, models, { takesFiles: facts.takesFiles && conversation !== undefined, upload });
               on({ type: "open" });
               return line;
             };

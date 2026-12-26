@@ -476,6 +476,16 @@ posixOnly("a call through a voice service", () => {
     expect((await get(`/api/search?q=${encodeURIComponent("Say how the page")}`)).hits).toEqual([]);
   }, 60_000);
 
+  it("gives the bot a job handed over right before the hang-up, and the note about the end after it", async () => {
+    const bot = await createBot("hands");
+    const { line, hangUp } = await startCall(bot);
+    line.person("which one is lighter", { delegate: "Weigh the laptops" });
+    await line.until(() => line.said("FunctionCallResponse")[0]);
+    await hangUp();
+    await expect.poll(async () => (await lines(bot.threadId)).filter(({ role, kind }) => kind === "text" && role !== "system").slice(1).map(({ text }) => text), { timeout: 20_000 })
+      .toEqual(["Weigh the laptops", ALOUD_ANSWER, "You asked me to look at a page, and I am on it."]);
+  }, 60_000);
+
   it("says on the call what the bot sends there and keeps it out of the unread chat, then wakes the bot when the call ends", async () => {
     const bot = await createBot("hands");
     const { call, line, hangUp } = await startCall(bot);
