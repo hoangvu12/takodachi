@@ -52,7 +52,7 @@ export function personWait(row: WaitRow): PersonWait | null {
   if (row.kind !== "options" || row.inbox || card?.quotaSwitch || card?.teamMemoryRequest || card?.autoApplied) return null;
   const kind = liveCardKind(card);
   if (!kind) return null;
-  return { ...own, kind, label: (card?.email ? [card.email.to.join(", "), card.email.subject].filter(Boolean).join(" · ") : card?.settingsChange ? card.title : card?.subtitle) || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}), ...(card?.waits ? { outlastsNewMessages: true } : {}) };
+  return { ...own, kind, label: (card?.email ? [card.email.to.join(", "), card.email.subject].filter(Boolean).join(" · ") : card?.settingsChange || card?.scriptList ? card.title : card?.subtitle) || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}), ...(card?.waits ? { outlastsNewMessages: true } : {}) };
 }
 
 function newestWait(path: readonly WaitRow[], counts: (wait: PersonWait) => boolean): PersonWait | undefined {

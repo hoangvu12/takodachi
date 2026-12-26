@@ -18,11 +18,12 @@ export async function callTakoScript(args: Json, context: ToolCallContext): Prom
 export const TAKO_SCRIPT_DEFINITION = {
   name: TAKO_SCRIPT_TOOL,
   description:
-    `Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you, and the last ${SCRIPT_LIMITS.pictures} pictures its calls gave. ` +
-    `\`await tako(tool, args)\` calls one tool of this server by its name with that tool's own arguments, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. ` +
-    `A call in a script has the permissions of a direct one. Where that needs the person's yes, the script waits for the card, and one yes covers its repeats: the same Action or setting, or every command on that computer. ` +
-    `A no ends the script; what already ran stays done. Secrets stay out: ${[...SECRET_TOOL_NAMES].join(", ")} and a call that carries a secret are direct calls, and end the script. ` +
-    `Also there: \`await sleep(ms)\` and console.log; no files, network or shell of its own. ` +
+    `Run JavaScript that calls Tako's tools: for many similar calls, or a chain where one result feeds the next. Only what the script returns or logs comes back to you, and the last ${SCRIPT_LIMITS.pictures} pictures its calls gave. ` +
+    `\`await tako(tool, args)\` calls one tool of this server with its arguments, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, or its text, and throws when the call fails. ` +
+    `Calls have the permissions of direct ones. One that needs the person's yes waits for the card, and one yes covers its repeats: the same Action or setting, or every command on that computer. A no ends the script; what ran stays done. ` +
+    `One that can't be undone (deleting a bot, a chat or files) returns \`{ queued: true }\`: all of those go on one card when the script finishes, and none run if it fails. ` +
+    `Secrets stay out: ${[...SECRET_TOOL_NAMES].join(", ")} and calls that carry a secret are direct calls. ` +
+    `Also: \`await sleep(ms)\`, console.log; no files, network or shell. ` +
     `Limits: ${SCRIPT_LIMITS.steps} calls, ${TAKO_SCRIPT_TIME.maxMs / 1000} seconds without the waits for cards, ${SCRIPT_LIMITS.outputChars} characters of output.`,
   inputSchema: scriptInputSchema(TAKO_SCRIPT_TIME),
 };

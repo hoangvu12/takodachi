@@ -4,6 +4,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first.ts";
 import type { AskFirstCardRequest, AskFirstOutcome, AskFirstRequest } from "./ask-first.ts";
 import { redactSecretsInText } from "./redact.ts";
+import type { HeldCall } from "./script-lists.ts";
 
 export const SCRIPT_RUN_HEADER = "x-tako-script-run";
 
@@ -16,6 +17,7 @@ export class ScriptRun {
   private readonly botName: string;
   private readonly script: string;
   private readonly answers = new Map<string, Promise<AskFirstOutcome>>();
+  readonly heldForTheEnd: HeldCall[] = [];
   private openCards = 0;
   private waitingSince = 0;
   private waitedMs = 0;

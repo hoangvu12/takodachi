@@ -18,7 +18,7 @@ export interface MessengerChatsDeps {
   accept(input: DirectSendInput): Promise<unknown>;
   typedAnswer: ReturnType<typeof createAskCards>["typed"];
   typedOverHeldCards(threadId: string): void;
-  emailCards(): Pick<EmailCards, "answer">;
+  answerWaitingCard: EmailCards["answer"];
   respond(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "allow" | "deny" | "answer"; message?: string; lineVia: MessengerPlatform }): Promise<{ ok: true } | { ok: false; error: string }>;
 }
 
@@ -56,10 +56,10 @@ export function createMessengerChats(deps: MessengerChatsDeps): MessengerChats {
       await deps.accept({ botId, threadId, text, sendId, via, trigger: { kind: "owner" }, personPresent: true });
     },
     async answerCard(threadId, requestId, reply, lineVia, emailRevision) {
-      const email = deps.emailCards().answer({ threadId, requestId, behavior: reply.behavior, revision: emailRevision });
-      if (!email) return deps.respond({ auth: OWNER, threadId, requestId, ...reply, lineVia });
-      const { error, outcome } = email.body as { error?: string; outcome?: string };
-      return error ? { ok: false, error } : outcome === "unavailable" ? { ok: false, error: "This email is no longer waiting." } : { ok: true };
+      const waiting = deps.answerWaitingCard({ threadId, requestId, behavior: reply.behavior, revision: emailRevision });
+      if (!waiting) return deps.respond({ auth: OWNER, threadId, requestId, ...reply, lineVia });
+      const { error, outcome } = waiting.body as { error?: string; outcome?: string };
+      return error ? { ok: false, error } : outcome === "unavailable" ? { ok: false, error: "This is no longer waiting." } : { ok: true };
     },
   };
 }

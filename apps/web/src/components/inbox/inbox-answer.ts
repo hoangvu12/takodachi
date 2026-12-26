@@ -3,6 +3,7 @@ import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { personWait, type PersonWaitKind } from "../../../../../packages/shared/person-wait";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { scriptListLine } from "@/lib/script-list";
 import { cardQuestions } from "../QuestionCard";
 import { senderLabel, subjectOf } from "./inbox-view";
 
@@ -57,6 +58,7 @@ export function headlineOf(row: InboxRow): string {
     if (question) return question.header ?? firstLine(question.question);
     if (row.card?.questionRequest) return row.card.questionRequest.questions[0]?.header ?? subjectOf(row);
     if (row.card?.settingsChange) return row.card.title;
+    if (row.card?.scriptList) return scriptListLine(row.card.scriptList, row.from.name);
     return firstLine(row.card?.subtitle || row.card?.title || row.text) || subjectOf(row);
   }
   return firstLine(row.text) || subjectOf(row);

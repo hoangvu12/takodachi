@@ -219,6 +219,55 @@ it("ends at the person's no, asks once, and changes nothing", async () => {
   expect(await cards(kim)).toHaveLength(1);
 }, 90_000);
 
+const DELETE = (bots: Bot[], then = "") => `
+  const answers = [];
+  for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) answers.push(await tako("tako_action", { action: "bot.delete", input: { id } }));
+  ${then}
+  return answers;`;
+
+async function lists(bot: Bot): Promise<Array<{ requestId: string; answered?: string; scriptList: { items: Array<{ title: string; text: string; state?: string }> } }>> {
+  const { messages } = (await api(`/api/threads/${bot.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { requestId: string; answered?: string; scriptList?: any } }> };
+  return messages.flatMap(({ card }) => card?.scriptList ? [card as any] : []);
+}
+
+const stillThere = async (bots: Bot[]): Promise<number> => ((await api("/api/bots")).body.bots as Bot[]).filter(({ id }) => bots.some((bot) => bot.id === id)).length;
+
+it("asks once, when the script is done, for everything it deletes, and deletes after the yes", async () => {
+  const lars = await asksFirst("Lars"), olds = [await create("Old One"), await create("Old Two")];
+  const { ok, text } = await script(lars, DELETE(olds));
+  expect(ok, text).toBe(true);
+  expect(text).toContain('Returned: [{"queued":true},{"queued":true}]');
+  expect(text).toContain("2 queued calls wait for the person on one card");
+  expect(await cards(lars)).toEqual([]);
+  expect(await stillThere(olds)).toBe(2);
+  const [list, ...more] = await lists(lars);
+  expect(more).toEqual([]);
+  expect(list!.scriptList.items).toEqual([{ title: "Delete a bot", text: "bot: Old One" }, { title: "Delete a bot", text: "bot: Old Two" }]);
+
+  writeFileSync(calls, "[]");
+  expect((await api(`/api/threads/${lars.threadId}/respond`, { body: { requestId: list!.requestId, behavior: "allow" } })).status).toBe(200);
+  await expect.poll(async () => (await lists(lars))[0]!.scriptList.items.map(({ state }) => state), { timeout: 30_000 }).toEqual(["done", "done"]);
+  expect(await stillThere(olds)).toBe(0);
+}, 120_000);
+
+it("deletes nothing and asks nothing when the script fails after its deletes", async () => {
+  const mona = await asksFirst("Mona"), olds = [await create("Old Three")];
+  const { ok, text } = await script(mona, DELETE(olds, 'throw new Error("lost count");'));
+  expect(ok).toBe(false);
+  expect(text).toContain("were dropped: nothing of them was done");
+  expect(await lists(mona)).toEqual([]);
+  expect(await stillThere(olds)).toBe(1);
+}, 90_000);
+
+it("deletes at once where the bot has full access", async () => {
+  const finn = await create("Finn"), olds = [await create("Old Four")];
+  expect((await api(`/api/bots/${finn.id}`, { method: "PATCH", body: { approvalMode: "full" } })).status).toBe(200);
+  const { ok, text } = await script(finn, DELETE(olds));
+  expect(ok, text).toBe(true);
+  expect(await lists(finn)).toEqual([]);
+  expect(await stillThere(olds)).toBe(0);
+}, 90_000);
+
 it("refuses a tool the person took from the bot", async () => {
   const eve = await create("Eve");
   expect((await api(`/api/bots/${eve.id}`, { method: "PATCH", body: { toolScope: { deny: ["mcp:agents:get_bot"] } } })).status).toBe(200);

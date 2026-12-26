@@ -43,7 +43,7 @@ export const DEVICES: readonly Action[] = [
   action("ui.set", "PUT /api/settings-sync/ui", "Change a synced screen preference", { name: z.enum(SYNCED_UI_PREFS), value: z.string().nullable(), at: z.number().default(() => Date.now()) }, { risk: "everyday" }),
   action("kept.list", "GET /api/kept-values", "See what other devices had for settings, contacts and mailboxes where a later change won", {}, { risk: "everyday" }),
   action("kept.use", "POST /api/kept-values/:id/use", "Use another device's earlier version of a setting, contact or mailbox", {}, { risk: "approval" }),
-  action("kept.remove", "DELETE /api/kept-values/:id", "Remove another device's earlier version of a setting, contact or mailbox", {}, { risk: "approval" }),
+  action("kept.remove", "DELETE /api/kept-values/:id", "Remove another device's earlier version of a setting, contact or mailbox", {}, { risk: "approval", cannotUndo: true }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { risk: "everyday" }),
   action("config.set-spoken-progress", "PATCH /api/config", "Choose what a call says while a bot works", { spokenProgress: z.enum(SPOKEN_PROGRESS) }, { risk: "everyday" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { risk: "everyday" }),

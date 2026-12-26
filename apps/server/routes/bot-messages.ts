@@ -130,6 +130,7 @@ export interface BotMessageRouteDeps {
 
 const ONLY_PERSON_CHANGES = "Only the person can allow a change of settings, on its card.";
 const ONLY_PERSON_SENDS = "Only the person can send or change this email, on its card.";
+const ONLY_PERSON_ALLOWS_LIST = "Only the person can allow the list from a script, on its card.";
 const ONLY_PERSON_LENDS = "Only the person can let a bot use their computer, on its card.";
 const ONLY_ADMIN_LENDS_FOR_GOOD = "Only the owner or an admin can always allow this. Allow it for this chat instead.";
 
@@ -157,7 +158,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (madeByPerson(auth, DESKTOP_MANAGED)) return null;
     if (card?.computer) return ONLY_PERSON_LENDS;
     if (fromBrowser(req)) return null;
-    return card?.settingsChange ? ONLY_PERSON_CHANGES : card?.waits ? ONLY_PERSON_SENDS : null;
+    return card?.settingsChange ? ONLY_PERSON_CHANGES : card?.scriptList ? ONLY_PERSON_ALLOWS_LIST : card?.waits ? ONLY_PERSON_SENDS : null;
   };
   const sendIdOfPressInFlight = new Map<string, string | undefined>();
   const appMessageRate = new AppMessageRate();

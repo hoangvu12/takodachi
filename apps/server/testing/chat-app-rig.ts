@@ -60,7 +60,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
     clear: (_botId, threadId) => { cleared.push(threadId); return state.clear; },
     ...createMessengerChats({
       store, mainThread: () => bot.threadId, threadBusy: (_botId, threadId) => working.has(threadId), typedAnswer: askCards.typed, typedOverHeldCards: () => {},
-      emailCards: () => emailCards,
+      answerWaitingCard: emailCards.answer,
       accept: async (input) => {
         if (state.acceptFails > 0) { state.acceptFails--; throw new Error("the store is not ready"); }
         accepted.push(input);

@@ -11,11 +11,12 @@ const YES_REACTIONS = new Set(["👍", "❤", "❤️", "✅", "👌"]);
 const YES_CHOICE = /^\s*(?:yes|yep|yeah|sure|ok|okay|go ahead|do it|confirm|approve)\b/i;
 
 /** Security: buttons only for the cards a Live call or a 👍 may answer (liveCardKind), and for an email the card
- * reads field by field, which goes out whole above its buttons; any other review, a purchase or a setup change waits for Tako. */
+ * reads field by field or a script's list, which go out whole above their buttons; any other review, a purchase or a setup change waits for Tako. */
 export function cardChoices(card: OptionCardData | undefined): CardChoice[] | null {
   const kind = liveCardKind(card);
   if (!card || !kind) return null;
   if (card.email) return [{ label: "Send", reply: { behavior: "allow" } }, { label: "Don't send", reply: { behavior: "deny" } }];
+  if (card.scriptList) return [{ label: "Allow", reply: { behavior: "allow" } }, { label: "Deny", reply: { behavior: "deny" } }];
   if (kind === "review") return null;
   if (kind === "approval") return [{ label: "Allow", reply: { behavior: "allow" } }, { label: "Deny", reply: { behavior: "deny", message: "Denied by the user." } }];
   const questions = card.questionRequest?.questions;

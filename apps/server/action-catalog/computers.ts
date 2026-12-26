@@ -18,7 +18,7 @@ export const COMPUTERS: readonly Action[] = [
   action("custom-domain.remove", "DELETE /api/settings/custom-domain", "Stop using the server's own domain", {}, { risk: "approval" }),
   action("vps.list", "GET /api/computers/vps", "List the desktops on your VPS servers", {}, { risk: "everyday" }),
   action("vps.restart", "POST /api/computers/vps/:name/restart", "Restart a VPS desktop", {}, { risk: "approval" }),
-  action("vps.remove", "POST /api/computers/vps/:name/remove", "Remove a VPS desktop and its leftovers", { confirmName: z.string(), alias: z.string().optional() }, { risk: "approval" }),
+  action("vps.remove", "POST /api/computers/vps/:name/remove", "Remove a VPS desktop and its leftovers", { confirmName: z.string(), alias: z.string().optional() }, { risk: "approval", cannotUndo: true }),
   action("config.set-vps", "PATCH /api/config", "Change VPS desktop preferences", { vps: z.unknown() }, { risk: "approval" }),
   action("computer-host.add-ssh", "POST /api/computers", "Add an SSH computer", { kind: z.literal("ssh"), name: z.string(), address: z.string(), login: z.string(), secret: z.string() }, { risk: "approval", personOnly: { place: "add-computer" } }),
   action("computer-host.add-e2b", "POST /api/computers", "Add an E2B account", { kind: z.literal("e2b"), name: z.string(), secret: z.string() }, { risk: "approval", personOnly: { place: "add-e2b" } }),

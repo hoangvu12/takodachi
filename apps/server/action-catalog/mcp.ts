@@ -55,5 +55,5 @@ export const MCP: readonly Action[] = [
   action("webhook.rotate", "POST /api/webhooks/:id/rotate", "Get a new webhook address", {}, { risk: "approval" }),
   action("webhook.set-signing", "POST /api/webhooks/:id/signing", "Set a webhook's signing secret", { scheme: z.enum(SIGNING_SCHEMES), secret: z.string().optional() }, { risk: "approval" }),
   action("webhook.remove-signing", "DELETE /api/webhooks/:id/signing", "Remove a webhook's signing secret", {}, { risk: "approval" }),
-  action("webhook.delete", "DELETE /api/webhooks/:id", "Delete a webhook", {}, { risk: "approval" }),
+  action("webhook.delete", "DELETE /api/webhooks/:id", "Delete a webhook", {}, { risk: "approval", cannotUndo: true }),
 ];

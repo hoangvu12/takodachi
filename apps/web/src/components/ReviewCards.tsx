@@ -5,6 +5,7 @@ import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
+import type { ScriptListItem } from "../../../../packages/shared/script-list";
 import { AskDetail } from "./AskCard";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
@@ -149,6 +150,41 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
         {OUTCOME_MARK[outcome.mark]}
         <span className="min-w-0 break-words">{outcome.line}</span>
       </p>
+    </div>
+  );
+}
+
+const ITEM_MARK = { done: "done", failed: "not-done", unknown: "warning", running: "waiting" } as const;
+
+function listOutcome(items: readonly ScriptListItem[], card: OptionCardData): Outcome {
+  if (card.answered !== "allow") return { mark: "not-done", line: t(card.answered === "deny" ? "scriptList.denied" : "scriptList.gone") };
+  const done = items.filter(({ state }) => state === "done").length, settled = items.every(({ state }) => state && state !== "running");
+  const line = t(settled ? "scriptList.done" : "scriptList.running", { done, count: items.length });
+  return { mark: !settled ? "waiting" : done === items.length ? "done" : "warning", line };
+}
+
+export function ScriptListRecord({ card }: { card: OptionCardData }) {
+  const { items } = card.scriptList!;
+  const outcome = listOutcome(items, card);
+  return (
+    <div data-review-record="script-list" className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
+      <p aria-live="polite" className="flex items-center gap-1.5 px-1 text-[14px] font-semibold leading-5 text-ink">
+        {OUTCOME_MARK[outcome.mark]}
+        <span className="min-w-0 break-words">{outcome.line}</span>
+      </p>
+      <ul className="max-h-60 space-y-2 overflow-auto px-1 text-[13px] leading-[18px]">
+        {items.map((item, index) => (
+          <li key={index} className="flex items-start gap-1.5">
+            {item.state && <span className="mt-0.5 shrink-0">{OUTCOME_MARK[ITEM_MARK[item.state]]}</span>}
+            <span className="min-w-0 break-words text-ink-secondary">
+              <span className="block text-ink">{item.title}</span>
+              <span className="block whitespace-pre-wrap">{item.text}</span>
+              {item.error && <span className="block">{item.error}</span>}
+              {item.state === "unknown" && <span className="block">{t("scriptList.unknown")}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

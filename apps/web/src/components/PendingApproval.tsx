@@ -21,6 +21,7 @@ import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
 import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
 import { askFirstLine } from "@/lib/ask-first";
+import { scriptListLine, waitsAsEmail } from "@/lib/script-list";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
@@ -160,6 +161,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const detail = (pending.commandAllowlist?.command ?? pending.detail).trim();
   if (card?.purchase) return { line: t("purchase.title"), detail: "" };
   if (card?.outboundRequest?.purchase) return { line: t("purchase.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
+  if (card?.scriptList) return { line: scriptListLine(card.scriptList, botName ?? t("approval.someone")), inline: detail, detail: "" };
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
   if (ask) return { line: ask.line, summary: ask.detail, detail: "" };
@@ -198,7 +200,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const purchase = pending.message.card?.purchase;
   const settings = pending.message.card?.settingsChange;
-  const waits = pending.message.card?.waits, problem = pending.message.card?.emailProblem;
+  const waits = waitsAsEmail(pending.message.card), problem = pending.message.card?.emailProblem;
   const buys = Boolean(purchase || waits || pending.message.card?.outboundRequest?.purchase);
   const heldNote = buys ? undefined : outbound?.opaque && pending.heldCode === "approval.held.outbound"
     ? t("approval.outbound.directNote")
@@ -321,7 +323,7 @@ export function PendingApprovalActions({
     ? reviewedSkillSha256(pending.message.card.skillRequest)
     : undefined;
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
-  const waits = pending.message.card?.waits === true;
+  const waits = waitsAsEmail(pending.message.card), listed = pending.message.card?.scriptList?.items.length ?? 0;
   const computer = pending.message.card?.computer;
   const settings = Boolean(pending.message.card?.settingsChange);
   const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) =>
@@ -395,7 +397,7 @@ export function PendingApprovalActions({
             disabled={isSkillRequest && !reviewedSha256}
             className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
           >
-            {titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isSkillRequest
+            {titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : listed > 1 ? t("scriptList.allow", { count: listed }) : isSkillRequest
               ? pending.message.card?.skillRequest?.action === "update"
                 ? t("approval.action.update")
                 : t("approval.action.enable")

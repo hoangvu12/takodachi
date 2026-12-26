@@ -26,7 +26,7 @@ beforeEach(async () => {
       live = false;
       return json(res, 200, { ok: true });
     }
-    const route = createTakoScriptRoute({ turn: { env: { TAKO_HARNESS_URL: base, TAKO_COMMS_TOKEN: "turn", TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t" } }, botName: "Atlas", showStatus: (status) => { statusShown = status; }, live: () => live, readBody: () => readBody(req) });
+    const route = createTakoScriptRoute({ turn: { env: { TAKO_HARNESS_URL: base, TAKO_COMMS_TOKEN: "turn", TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t" } }, botName: "Atlas", showList: () => "", showStatus: (status) => { statusShown = status; }, live: () => live, readBody: () => readBody(req) });
     if (await route({ req, res, url, path: url.pathname, method: req.method!, auth: {} as RequestAuth, json, readBody }) === PASS) json(res, 404, { error: "no such endpoint" });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
