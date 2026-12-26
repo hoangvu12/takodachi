@@ -724,6 +724,7 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   heldCode?: string;
   /** the narrow grant "always allow" remembers for a harness-native card. */
   allowKey?: string;
+  forScript?: true;
   /** allowSession: the provider remembers an allow for its session; allowTask: the rest of the task's outside-content asks. */
   allowSession?: boolean; allowTask?: boolean;
   /** Exact native command offered for an owner/admin to remember. */

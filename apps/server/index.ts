@@ -101,7 +101,7 @@ import { createCacheKeepWarm, KEEP_WARM_WINDOW_MS, type KeepWarmTarget } from ".
 import { createIdleCompaction } from "./idle-compaction.ts"; import { createCompactionRows } from "./compaction-rows.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
 import { watchUnseenLearnings } from "./learnings-unseen.ts";
-import { createHeldMemory, type HeldMemory } from "./held-memory.ts"; import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { ABOUT_OWNER, botScope, factsIn, userScope } from "./memory-library.ts";
+import { createHeldMemory, type HeldMemory } from "./held-memory.ts"; import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { ABOUT_OWNER, botScope, factsIn, libraryFactRows, userScope } from "./memory-library.ts";
 import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../../packages/shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
 import { canReach, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts";
 import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
@@ -9360,6 +9360,7 @@ const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
   if (kind === "bot") return store.bot(id)?.name ?? listed(view?.bots);
   if (kind === "conversation") { const bot = store.botByThread(id); return (bot && store.taskByThread(bot.id, id)?.title) ?? view?.threads.find((row) => row.id === id)?.title; }
   if (kind === "computer") return computers.computerName(id);
+  if (kind === "fact") return libraryFactRows([id])[0]?.text as string | undefined;
   if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
   return registry.get(id)?.displayName;
 };

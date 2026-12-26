@@ -58,6 +58,7 @@ export const titledCard = (card: OptionCardData | undefined) => Boolean(card?.te
 
 export function allowLabel(card: OptionCardData | undefined): LocaleKey {
   if (card?.computer) return "approval.action.allowChat";
+  if (card?.forScript) return "approval.action.allowScript";
   return card?.settingsChange && !card.allowKey ? "ambient.allow" : "approval.action.allowOnce";
 }
 

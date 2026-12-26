@@ -33,9 +33,10 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 });
 
-afterEach(() => {
+afterEach(async () => {
   fetchSpy.mockRestore();
   act(() => root.unmount());
+  await settle();
   host.remove();
 });
 

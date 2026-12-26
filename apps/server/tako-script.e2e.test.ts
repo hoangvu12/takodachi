@@ -168,7 +168,7 @@ it("removes every fact of several bots after one yes, however long the person ta
   const { ok, text } = await running;
   expect(ok, text).toBe(true);
   expect([await factsOf(hugo), await factsOf(iris)]).toEqual([[], []]);
-  expect(await cards(hugo)).toEqual([expect.objectContaining({ title: "Remove a fact from a bot's memory", subtitle: expect.stringContaining("every time this script does this"), answered: "allow" })]);
+  expect(await cards(hugo)).toEqual([expect.objectContaining({ title: "Remove a fact from a bot's memory", subtitle: expect.stringMatching(/^bot: (Hugo|Iris)\nfact: (Tide tables hang in the hall|The boat is blue|Rosa waters the fig tree|The fig tree stands by the gate|Figs ripen in August)\nHugo's script may do this many times: your answer counts for all of them\.$/), forScript: true, answered: "allow" })]);
 
   const removed = /^Returned: (.*)$/m.exec(text)![1]!;
   const undone = await script(hugo, `for (const input of ${removed}) await tako("tako_action", { action: "memory.undo", input });`);

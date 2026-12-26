@@ -21,6 +21,7 @@ export interface AskFirstRequest {
   change: string;
   evenWithFullAccess?: true;
   allowKey?: string;
+  forScript?: true;
   requestId?: string;
   settingsChange?: SettingsChange;
 }
@@ -55,7 +56,7 @@ export function askFirst(
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: ["Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
+      card: { title: ask.subject, subtitle: ask.change, options: [ask.forScript ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.forScript ? { forScript: true } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
     pending.set(requestId, entry);

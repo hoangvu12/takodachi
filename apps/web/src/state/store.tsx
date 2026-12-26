@@ -118,6 +118,7 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "w
   expired?: boolean;
   heldCode?: string;
   allowKey?: string;
+  forScript?: true;
   allowSession?: boolean;
   commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
   autoApplied?: boolean;

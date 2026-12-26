@@ -769,6 +769,7 @@
   "approval.action.enable": "Enable",
   "approval.action.confirm": "Confirm",
   "approval.action.allowOnce": "Allow once",
+  "approval.action.allowScript": "Allow for this script",
   "approval.held.native": "The provider requires your approval for this action.",
   "approval.held.sandbox": "This loosens the AI's own safety limits, so only “Just do it” can approve it automatically.",
   "approval.held.outbound": "This sends something on your behalf, so it asks you first.",

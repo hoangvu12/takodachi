@@ -15,6 +15,7 @@ import { doneInWords, findPlaces } from "../app-places.ts";
 import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import type { ScriptRun } from "../script-run.ts";
+import { oneLine } from "./text-clip.ts";
 import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
 import { PASS } from "../routes/table.ts";
@@ -25,10 +26,10 @@ import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 const MAX_ANSWER = 12_000;
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
-export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
+export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account" | "fact";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
-  computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot",
+  computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot", facts: "fact",
 };
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
@@ -48,7 +49,8 @@ const bodySchema = z.union([
 ]);
 const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer, so it was left as it is now.";
 const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
-const COVERS_THE_SCRIPT = "Your answer counts for every time this script does this, not only for this one.";
+const coversTheScript = (botName: string) => `${botName}'s script may do this many times: your answer counts for all of them.`;
+const FACT_CHARS = 120;
 const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
 
 interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
@@ -136,14 +138,18 @@ export function createTakoActions(deps: TakoActionsDeps) {
   const went = (answer: RouteAnswer) => answer.status >= 200 && answer.status < 300;
   const leftBehind = (calls: readonly PreparedCall[]) => calls.flatMap(({ staysBehind }) => (staysBehind.length ? [`Does not move along:\n${staysBehindText(staysBehind)}`] : [])).join("\n");
 
-  function changeInWords({ action, input, device, staysBehind }: PreparedCall): string {
+  function changeInWords({ action, input, device, staysBehind }: PreparedCall, factText = false): string {
     const kinds = kindsByParam(action.path);
     const line = (name: string, value: unknown) => {
       const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];
-      const named = kind && typeof value === "string" ? deps.nameOf(kind, value) : undefined;
-      return named ? `${kind}: ${named}` : shown(name, value);
+      if (kind === "fact" && factText) {
+        const fact = deps.nameOf(kind, String(value));
+        return fact ? [`fact: ${oneLine(fact, FACT_CHARS)}`] : [];
+      }
+      const named = kind && kind !== "fact" && typeof value === "string" ? deps.nameOf(kind, value) : undefined;
+      return [named ? `${kind}: ${named}` : shown(name, value)];
     };
-    return [...Object.entries(input).map(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
+    return [...Object.entries(input).flatMap(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
   }
 
   async function withinMakersComputers({ bot: { id }, threadId }: TakoActionsContext, { action, input, device }: PreparedCall, auth: RequestAuth, answer: RouteAnswer): Promise<RouteAnswer> {
@@ -167,8 +173,11 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack);
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
+    const forScript = ctx.script !== undefined && !askEachTime;
     const ask = () => ctx.ask({
-      tool: TAKO_ACTION_CARD, subject: action.title, change: ctx.script && !askEachTime ? `${change}\n${COVERS_THE_SCRIPT}` : change,
+      tool: TAKO_ACTION_CARD, subject: action.title,
+      change: [undone ? change : changeInWords(call, true), ...(forScript ? [coversTheScript(ctx.bot.name)] : [])].join("\n"),
+      ...(forScript ? { forScript } : {}),
       ...(askEachTime ? { evenWithFullAccess: true } : {}),
       ...(widens ? { settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     });
