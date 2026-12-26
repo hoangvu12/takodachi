@@ -7,11 +7,14 @@ import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
-if (!enabled) console.log("skipping the call bar on the message box: set TAKO_UI_E2E=1 for isolated browser qualification");
+if (!enabled) console.log("skipping the call bar: set TAKO_UI_E2E=1 for isolated browser qualification");
 
-const BAR = `[data-call-seat="dock"]`;
-const HANG_UP = `${BAR} button[aria-label="Hang up"]`;
-const WHAT_WAS_SAID = `${BAR} button[aria-label="What was said"]`;
+const IN_THE_NAME = `[data-call-seat="top"]`;
+const ON_THE_MESSAGE_BOX = `[data-call-seat="dock"]`;
+const hangUpOf = (bar: string) => `${bar} button[aria-label="Hang up"]`;
+const WHAT_WAS_SAID = `${IN_THE_NAME} button[aria-label="What was said"]`;
+const NAME = "[data-chathead-pill]";
+const SIDE_HIDE = "[data-side-hide]";
 const SAID = "[data-call-turns]";
 const LINE = `[data-testid="call-record"]`;
 const SMOOTH_STEP_PX = 8;
@@ -28,21 +31,25 @@ const IN_THE_PAGE = `
     }
     return null;
   };
-  window.watchFrames = (ms) => new Promise((done) => {
+  window.middleOf = (selector) => {
+    const box = document.querySelector(selector)?.getBoundingClientRect();
+    return box ? box.top + box.height / 2 : null;
+  };
+  window.watchFrames = (ms, bar) => new Promise((done) => {
     const message = window.lastMessage(), frames = [], from = performance.now();
     const asPainted = (read) => {
       const laidOut = new ResizeObserver(() => { laidOut.disconnect(); read(); });
       laidOut.observe(document.body);
     };
     const frame = () => asPainted(() => {
-      frames.push({ message: message.getBoundingClientRect().top, bar: document.querySelector(${JSON.stringify(BAR)})?.getBoundingClientRect().top ?? null });
+      frames.push({ message: message.getBoundingClientRect().top, bar: window.middleOf(bar + " [data-call-shape]") });
       if (performance.now() - from < ms) requestAnimationFrame(frame); else done(frames);
     });
     requestAnimationFrame(frame);
   });
   true`;
 
-(enabled ? describe : describe.skip)("the call bar on the message box, pressed and scrolled with a real mouse", () => {
+(enabled ? describe : describe.skip)("the call bar, pressed and scrolled with a real mouse", () => {
   let fixture: VerificationServer;
   let preview: MountedPreview;
   let tab: GalleryTab;
@@ -127,6 +134,8 @@ const IN_THE_PAGE = `
     const from = frames[0]!.message, to = frames.at(-1)!.message, tops = frames.map(({ message }) => message);
     return Math.max(Math.min(from, to) - Math.min(...tops), Math.max(...tops) - Math.max(from, to));
   };
+  const watchFrames = (ms: number, bar: string) => `window.watchFrames(${ms}, ${js(bar)})`;
+  const nameCanBePressed = () => tab.evaluate(`(() => { const name = document.querySelector(${js(NAME)}); return name !== null && name.closest("[inert]") === null && name.checkVisibility({ visibilityProperty: true }); })()`);
   const barMovedBy = (frames: Frame[]) => {
     const tops = frames.flatMap(({ bar }) => (bar === null ? [] : [bar]));
     return Math.max(...tops) - Math.min(...tops);
@@ -147,9 +156,12 @@ const IN_THE_PAGE = `
 
     await openAFullChat();
     await startACall();
-    await expect.poll(() => isShown(BAR)).toBe(true);
+    await expect.poll(() => isShown(IN_THE_NAME)).toBe(true);
     await call(`show(${js({ turns: lines(14) })})`);
+    await atRest();
+    expect(await isShown(SAID), "what was said waits for its button").toBe(false);
     await pressWithTheMouse(WHAT_WAS_SAID);
+    await expect.poll(() => isShown(SAID), { message: "what was said opens under the bar" }).toBe(true);
     await atRest();
     expect((await said()).fromNewest, "opens at the newest line").toBeLessThan(2);
 
@@ -171,23 +183,27 @@ const IN_THE_PAGE = `
     expect(errors).toEqual([]);
   }, 180_000);
 
-  it.each([0, 150])("fades the bar where it is at hang-up and moves the chat once, smoothly, to the call's line that arrives %i ms later", async (lineAfterMs) => {
+  it.each([0, 150])("at hang-up folds the bar back into the bot's name where it is and moves the chat once, smoothly, to the call's line that arrives %i ms later", async (lineAfterMs) => {
     await motion("no-preference");
     await openAFullChat();
     const callId = await startACall();
-    await expect.poll(() => isShown(HANG_UP)).toBe(true);
+    const hangUp = hangUpOf(IN_THE_NAME);
+    await expect.poll(() => isShown(hangUp)).toBe(true);
     await atRest();
+    expect(await nameCanBePressed(), "the bar stands in the name's place").toBe(false);
     expect(await chatRestsAtItsEnd(), "the chat rests at its end before hang-up").toBe(true);
 
-    await tab.evaluate(`document.querySelector(${js(HANG_UP)}).addEventListener("click", () => setTimeout(() => ${lineOf(callId)}, ${lineAfterMs}), { once: true }); window.watched = window.watchFrames(1200); true`);
-    await pressWithTheMouse(HANG_UP);
+    await tab.evaluate(`document.querySelector(${js(hangUp)}).addEventListener("click", () => setTimeout(() => ${lineOf(callId)}, ${lineAfterMs}), { once: true }); window.watched = ${watchFrames(1200, IN_THE_NAME)}; true`);
+    await pressWithTheMouse(hangUp);
     const frames: Frame[] = await tab.evaluate("window.watched");
     const steps = stepsOf(frames);
 
     expect(await isShown(LINE), "the call's line is in the chat").toBe(true);
+    expect(await tab.evaluate(`document.querySelector(${js(LINE)}).getAttribute("aria-expanded")`), "the call's line arrives closed").toBe("false");
     expect(frames.some(({ bar }) => bar !== null) && frames.at(-1)!.bar === null, "the bar was seen leaving").toBe(true);
-    expect(barMovedBy(frames), "the bar stays where it is while it fades").toBeLessThan(0.5);
-    expect(Math.max(...steps.map(Math.abs)), "the last message's biggest step between two frames (px)").toBeLessThanOrEqual(SMOOTH_STEP_PX);
+    expect(barMovedBy(frames), "the bar stays where it is while it folds").toBeLessThan(0.5);
+    expect(await nameCanBePressed(), "the name is back").toBe(true);
+    expect(Math.max(...steps.map(Math.abs)), "the last message's biggest step between two frames (px)").toBeLessThanOrEqual(GLIDING_LINE_STEP_PX);
     expect(strayedFromItsWayBy(frames), "the last message goes from where it was to where it rests and nowhere else (px)").toBeLessThan(0.5);
     expect(await chatRestsAtItsEnd(), "the chat rests at its end after hang-up").toBe(true);
     expect(errors).toEqual([]);
@@ -197,15 +213,17 @@ const IN_THE_PAGE = `
     await motion("reduce");
     await openAFullChat();
     const callId = await startACall();
-    await expect.poll(() => isShown(HANG_UP)).toBe(true);
+    const hangUp = hangUpOf(IN_THE_NAME);
+    await expect.poll(() => isShown(hangUp)).toBe(true);
     await atRest();
 
-    await tab.evaluate(`document.querySelector(${js(HANG_UP)}).addEventListener("click", () => setTimeout(() => ${lineOf(callId)}, 150), { once: true }); window.watched = window.watchFrames(1200); true`);
-    await pressWithTheMouse(HANG_UP);
+    await tab.evaluate(`document.querySelector(${js(hangUp)}).addEventListener("click", () => setTimeout(() => ${lineOf(callId)}, 150), { once: true }); window.watched = ${watchFrames(1200, IN_THE_NAME)}; true`);
+    await pressWithTheMouse(hangUp);
     const frames: Frame[] = await tab.evaluate("window.watched");
 
     expect(await isShown(LINE), "the call's line is in the chat").toBe(true);
-    expect(barMovedBy(frames), "the bar stays where it is while it fades").toBeLessThan(0.5);
+    expect(barMovedBy(frames), "the bar stays where it is while it goes").toBeLessThan(0.5);
+    expect(await nameCanBePressed(), "the name is back").toBe(true);
     expect(stepsOf(frames).filter((step) => Math.abs(step) > 0.5).length, "the last message moves in one step at most").toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   }, 180_000);
@@ -214,21 +232,49 @@ const IN_THE_PAGE = `
     await motion("no-preference");
     await openAFullChat();
     const callId = await startACall();
-    await expect.poll(() => isShown(HANG_UP)).toBe(true);
+    await expect.poll(() => isShown(hangUpOf(IN_THE_NAME))).toBe(true);
     await call(`show(${js({ phase: "trouble", trouble: "network" })})`);
-    await expect.poll(() => isShown(`${BAR} [data-call-trouble="network"]`)).toBe(true);
+    await expect.poll(() => isShown(`${IN_THE_NAME} [data-call-trouble="network"]`)).toBe(true);
     await atRest();
     expect(await chatRestsAtItsEnd(), "the chat rests at its end before the line").toBe(true);
 
-    await tab.evaluate(`window.watched = window.watchFrames(900); setTimeout(() => ${lineOf(callId)}, 100); true`);
+    await tab.evaluate(`window.watched = ${watchFrames(900, IN_THE_NAME)}; setTimeout(() => ${lineOf(callId)}, 100); true`);
     const frames: Frame[] = await tab.evaluate("window.watched");
     const steps = stepsOf(frames);
 
     expect(await isShown(LINE), "the call's line is in the chat").toBe(true);
+    expect(frames.every(({ bar }) => bar !== null), "the notice stays").toBe(true);
     expect(barMovedBy(frames), "the notice stays where it is").toBeLessThan(0.5);
     expect(frames[0]!.message - frames.at(-1)!.message, "the last message made room for the line").toBeGreaterThan(30);
     expect(Math.max(...steps.map(Math.abs)), "the last message's biggest step between two frames (px)").toBeLessThanOrEqual(GLIDING_LINE_STEP_PX);
     await call("hangUp()");
+    expect(errors).toEqual([]);
+  }, 180_000);
+
+  it("with a tab open beside the chat, fades the bar on the message box where it is at hang-up and moves the chat once, smoothly, to the call's line", async () => {
+    await motion("no-preference");
+    await openAFullChat();
+    await tab.evaluate(`window.callBar.dispatch({ type: "showSide" }); true`);
+    await expect.poll(() => isShown(SIDE_HIDE)).toBe(true);
+    const callId = await startACall();
+    const hangUp = hangUpOf(ON_THE_MESSAGE_BOX);
+    await expect.poll(() => isShown(hangUp)).toBe(true);
+    await atRest();
+    await tab.evaluate("(() => { const chat = window.chatScroller(); chat.scrollTop = chat.scrollHeight; return true; })()");
+    expect(await nameCanBePressed(), "the name stays").toBe(true);
+
+    await tab.evaluate(`document.querySelector(${js(hangUp)}).addEventListener("click", () => setTimeout(() => ${lineOf(callId)}, 150), { once: true }); window.watched = ${watchFrames(1200, ON_THE_MESSAGE_BOX)}; true`);
+    await pressWithTheMouse(hangUp);
+    const frames: Frame[] = await tab.evaluate("window.watched");
+    const steps = stepsOf(frames);
+    await tab.evaluate(`window.callBar.dispatch({ type: "closeSide" }); true`);
+
+    expect(await isShown(LINE), "the call's line is in the chat").toBe(true);
+    expect(frames.some(({ bar }) => bar !== null) && frames.at(-1)!.bar === null, "the bar was seen leaving").toBe(true);
+    expect(barMovedBy(frames), "the bar stays where it is while it fades").toBeLessThan(0.5);
+    expect(Math.max(...steps.map(Math.abs)), "the last message's biggest step between two frames (px)").toBeLessThanOrEqual(SMOOTH_STEP_PX);
+    expect(strayedFromItsWayBy(frames), "the last message goes from where it was to where it rests and nowhere else (px)").toBeLessThan(0.5);
+    expect(await chatRestsAtItsEnd(), "the chat rests at its end after hang-up").toBe(true);
     expect(errors).toEqual([]);
   }, 180_000);
 });
