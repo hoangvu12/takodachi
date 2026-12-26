@@ -34,7 +34,7 @@ afterAll(async () => {
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
     method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-    headers: { "content-type": "application/json", origin: server.url },
+    headers: { "content-type": "application/json", origin: server.url, "sec-fetch-site": "same-origin" },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   return { status: response.status, body: await response.json().catch(() => null) as T };
@@ -139,22 +139,52 @@ it("gets data, not text, from the lookups that list things", async () => {
   expect(JSON.parse(/^Returned: (.*)$/m.exec(text)![1]!)).toEqual({ document: "High tide", task: "Check the tide", device: true, engine: true, lists: [true, true, true, true, true, true], jobs: [] });
 }, 90_000);
 
-it("ends at a tool that stays a direct call, even when the script catches errors", async () => {
-  const { ok, text } = await script(await create("Cleo"), `for (;;) { try { await tako("send_message", { message: "hi" }); } catch {} }`);
-  expect(ok).toBe(false);
-  expect(text).toContain("send_message does not run in a script: call it directly.\nSteps:\n1. tako send_message: refused");
-  await expect.poll(async () => (await receipts()).find((tool) => tool.name === "send_message")?.error ?? "", { timeout: 20_000 }).toContain("script refused");
+it("ends at a call that asks for, names or carries a secret, even when the script catches errors", async () => {
+  const cleo = await create("Cleo");
+  for (const [tool, args] of Object.entries({
+    use_secret: { name: "Harbor key" },
+    background_job: { action: "start", label: "Tides", command: "sleep 1", secrets: { TIDE_KEY: "Harbor key" } },
+    run_command: { device: "here", command: "tako-secret echo ⟦tako:HARBOR_KEY:0123456789abcdef⟧" },
+  })) {
+    const { ok, text } = await script(cleo, `for (;;) { try { await tako(${JSON.stringify(tool)}, ${JSON.stringify(args)}); } catch {} }`);
+    expect(ok, text).toBe(false);
+    expect(text).toContain(`Secrets stay out of scripts: call ${tool} directly.\nSteps:\n1. tako ${tool}: refused`);
+  }
+  await expect.poll(async () => (await receipts()).find((tool) => tool.name === "use_secret")?.error ?? "", { timeout: 20_000 }).toContain("script refused");
 }, 90_000);
 
-it("ends at a call that waits for the person's approval, with its card in the chat and nothing after it run", async () => {
+it("posts in the chat and goes on after its messages", async () => {
+  const lena = await create("Lena");
+  const { ok, text } = await script(lena, `
+    await tako("set_status", { status: "counting boats" });
+    for (const boat of ["Heron", "Osprey"]) await tako("send_message", { text: boat + " is in", end_turn: false });
+    return (await tako("list_bots")).bots.length > 0;`);
+  expect(ok, text).toBe(true);
+  expect(text).toContain("Returned: true");
+  const { messages } = (await api(`/api/threads/${lena.threadId}/messages?limit=100`)).body as { messages: Array<{ role: string; text?: string }> };
+  expect(messages.flatMap((message) => message.role === "bot" && message.text?.endsWith("is in") ? [message.text] : [])).toEqual(["Heron is in", "Osprey is in"]);
+}, 90_000);
+
+it("changes a setting of several bots after one yes", async () => {
+  const mira = await asksFirst("Mira"), nils = await create("Nils"), olga = await create("Olga");
+  const running = script(mira, `
+    for (const id of ${JSON.stringify([nils.id, olga.id])}) await tako("tako_action", { action: "bot.set-approval-mode", input: { id, approvalMode: "auto" } });`);
+  await answerFirstCard(mira, "allow");
+  const { ok, text } = await running;
+  expect(ok, text).toBe(true);
+  const { bots } = (await api("/api/bots")).body as { bots: Array<{ id: string; approvalMode?: string }> };
+  expect(bots.filter((bot) => [nils.id, olga.id].includes(bot.id)).map((bot) => bot.approvalMode)).toEqual(["auto", "auto"]);
+}, 90_000);
+
+it("goes on after a call whose card is answered later, with that card in the chat", async () => {
   const dana = await asksFirst("Dana");
   const { ok, text } = await script(dana, `
-    await tako("background_job", { action: "start", label: "Shelves", command: "sleep 30" });
-    await tako("create_document", { title: "After", content: "Too late" });`);
-  expect(ok).toBe(false);
+    const started = await tako("background_job", { action: "start", label: "Shelves", command: "sleep 30" });
+    await tako("create_document", { title: "After", kind: "markdown", content: "In time" });
+    return started;`);
+  expect(ok, text).toBe(true);
   expect(text).toContain("A card now asks the person");
-  expect(text).toContain("Steps:\n1. tako background_job: refused");
-  expect(text).not.toContain("create_document");
+  expect(text).toContain("2 steps ran.");
   const { messages } = (await api(`/api/threads/${dana.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { tool?: string; answered?: string } }> };
   expect(messages.filter((message) => message.card?.tool === "background_job" && !message.card.answered)).toHaveLength(1);
 }, 90_000);

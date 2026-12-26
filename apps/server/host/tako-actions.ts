@@ -14,7 +14,6 @@ import type { RouteAnswer, RouteCall } from "../answer-as.ts";
 import { doneInWords, findPlaces } from "../app-places.ts";
 import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
-import type { ScriptRun } from "../script-run.ts";
 import { oneLine } from "./text-clip.ts";
 import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
@@ -49,7 +48,6 @@ const bodySchema = z.union([
 ]);
 const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer, so it was left as it is now.";
 const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
-const coversTheScript = (botName: string) => `${botName}'s script may do this many times: your answer counts for all of them.`;
 const FACT_CHARS = 120;
 const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
 
@@ -83,7 +81,6 @@ export interface TakoActionsContext {
   generation: string;
   readBody: () => Promise<unknown>;
   ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
-  script?: ScriptRun | undefined;
   withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
@@ -173,15 +170,11 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack);
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
-    const forScript = ctx.script !== undefined && !askEachTime;
-    const ask = () => ctx.ask({
-      tool: TAKO_ACTION_CARD, subject: action.title,
-      change: [undone ? change : changeInWords(call, true), ...(forScript ? [coversTheScript(ctx.bot.name)] : [])].join("\n"),
-      ...(forScript ? { forScript } : {}),
-      ...(askEachTime ? { evenWithFullAccess: true } : {}),
+    const asked = !action.asksFirst(input) ? undefined : await ctx.ask({
+      tool: TAKO_ACTION_CARD, subject: action.title, change: undone ? change : changeInWords(call, true),
+      ...(askEachTime ? { evenWithFullAccess: true } : { oncePerScript: action.id }),
       ...(widens ? { settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     });
-    const asked = !action.asksFirst(input) ? undefined : ctx.script && !askEachTime ? await ctx.script.oneAnswerFor(action.id, ask) : await ask();
     if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
     const answer = await withinMakersComputers(ctx, call, auth, await run(widens && asked === "allow" ? allowedByPerson(auth) : auth, call));
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
@@ -198,6 +191,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const widens = changesWhatTheBotMayDo(wanted.rows);
     const asked = widens || calls.some(({ action, input }) => action.asksFirst(input)) ? await ctx.ask({
       tool: TAKO_ACTION_CARD, subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
+      ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, allowMoreComputers(wanted.rows)]) }),
       ...(leavesBehind || allowMoreComputers(wanted.rows) ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
     }) : undefined;
     if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });

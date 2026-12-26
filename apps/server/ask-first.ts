@@ -21,10 +21,12 @@ export interface AskFirstRequest {
   change: string;
   evenWithFullAccess?: true;
   allowKey?: string;
-  forScript?: true;
+  oncePerScript?: string;
   requestId?: string;
   settingsChange?: SettingsChange;
 }
+
+export type AskFirstCardRequest = AskFirstRequest & { forScript?: true };
 
 interface Pending {
   threadId: string;
@@ -47,7 +49,7 @@ export function askFirst(
   bus: AskFirstBus,
   bot: Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications">,
   threadId: string,
-  ask: AskFirstRequest,
+  ask: AskFirstCardRequest,
   ended: AbortSignal,
 ): Promise<AskFirstAnswer> {
   const { store } = bus;

@@ -14,15 +14,17 @@ export interface ToolResult {
 }
 export interface OfferedTool { name: string; inputSchema: { properties?: Record<string, unknown> } }
 
-export const SCRIPT_INPUT_SCHEMA = {
+export interface ScriptTime { defaultMs: number; maxMs: number }
+
+export const scriptInputSchema = ({ defaultMs, maxMs }: ScriptTime) => ({
   type: "object",
   additionalProperties: false,
   properties: {
     script: { type: "string", maxLength: SCRIPT_LIMITS.scriptChars, description: "The body of an async function." },
-    timeout_ms: { type: "integer", minimum: 100, maximum: SCRIPT_LIMITS.maxMs, description: `Default ${SCRIPT_LIMITS.defaultMs}.` },
+    timeout_ms: { type: "integer", minimum: 100, maximum: maxMs, description: `Default ${defaultMs}.` },
   },
   required: ["script"],
-};
+});
 
 export const RUN_SCRIPT_DEFINITION = {
   name: RUN_SCRIPT_TOOL,
@@ -31,12 +33,12 @@ export const RUN_SCRIPT_DEFINITION = {
     `\`await desktop(command, args)\` runs one command of ${OBSERVE} or ${ACT}, \`await browser(command, args)\` one agent_browser_ tool (browser("click", …) is agent_browser_click), each with that command's own arguments. ` +
     `Both return the answer's data and throw when it fails. Also there: \`await sleep(ms)\` and console.log; no files, network or shell. \`return\` what you want to see. ` +
     `Screenshots taken in the script come back with its result, the last ${SCRIPT_LIMITS.pictures} of them.`,
-  inputSchema: SCRIPT_INPUT_SCHEMA,
+  inputSchema: scriptInputSchema(SCRIPT_LIMITS),
 } as const;
 
-const scriptArguments = z.strictObject({
+const scriptArguments = ({ defaultMs, maxMs }: ScriptTime) => z.strictObject({
   script: z.string().min(1).max(SCRIPT_LIMITS.scriptChars),
-  timeout_ms: z.number().int().min(100).max(SCRIPT_LIMITS.maxMs).default(SCRIPT_LIMITS.defaultMs),
+  timeout_ms: z.number().int().min(100).max(maxMs).default(defaultMs),
 });
 
 export type CallTool = (name: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<ToolResult>;
@@ -50,8 +52,8 @@ export function callRunScript(args: unknown, tools: { desktop: readonly OfferedT
   }, signal);
 }
 
-export async function callScriptTool(args: unknown, commands: ScriptCommands, runStep: (step: ScriptStep, signal: AbortSignal) => Promise<StepAnswer>, signal: AbortSignal, clock?: () => number): Promise<ToolResult> {
-  const input = scriptArguments.safeParse(args);
+export async function callScriptTool(args: unknown, commands: ScriptCommands, runStep: (step: ScriptStep, signal: AbortSignal) => Promise<StepAnswer>, signal: AbortSignal, { time = SCRIPT_LIMITS, clock }: { time?: ScriptTime; clock?: () => number } = {}): Promise<ToolResult> {
+  const input = scriptArguments(time).safeParse(args);
   if (!input.success) return { content: [{ type: "text", text: z.prettifyError(input.error) }], isError: true };
   const { ok, text, pictures } = await runScript({ script: input.data.script, commands, timeoutMs: input.data.timeout_ms, signal, runStep, clock });
   if (!ok) return { content: [{ type: "text", text }], isError: true };

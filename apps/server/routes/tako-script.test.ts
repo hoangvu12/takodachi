@@ -12,9 +12,11 @@ const FACTS = `${"The tide table is on the harbour wall. ".repeat(1_000)}Last fa
 let server: Server;
 let base: string;
 let live: boolean;
+let statusShown: string;
 
 beforeEach(async () => {
   live = true;
+  statusShown = "";
   server = createServer(async (req, res) => {
     const url = new URL(req.url!, base);
     if (url.pathname === "/api/internal/triggers") return json(res, 200, { triggers: ROUTINES });
@@ -24,7 +26,7 @@ beforeEach(async () => {
       live = false;
       return json(res, 200, { ok: true });
     }
-    const route = createTakoScriptRoute({ turn: { env: { TAKO_HARNESS_URL: base, TAKO_COMMS_TOKEN: "turn", TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t" } }, live: () => live, readBody: () => readBody(req) });
+    const route = createTakoScriptRoute({ turn: { env: { TAKO_HARNESS_URL: base, TAKO_COMMS_TOKEN: "turn", TAKO_BOT_ID: "b", TAKO_THREAD_ID: "t" } }, botName: "Atlas", showStatus: (status) => { statusShown = status; }, live: () => live, readBody: () => readBody(req) });
     if (await route({ req, res, url, path: url.pathname, method: req.method!, auth: {} as RequestAuth, json, readBody }) === PASS) json(res, 404, { error: "no such endpoint" });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -52,4 +54,9 @@ it("gives a script a bot's automations as data", async () => {
 it("ends a script at its next call once the turn is over", async () => {
   expect(await run(`for (;;) { try { await tako("usage_limits"); } catch {} }`))
     .toBe("The turn ended, so the script was stopped.\nSteps:\n1. tako usage_limits: done\n2. tako usage_limits: refused");
+});
+
+it("shows the status line a script sets", async () => {
+  await run(`await tako("set_status", { status: "counting boats" });`);
+  expect(statusShown).toBe("counting boats");
 });

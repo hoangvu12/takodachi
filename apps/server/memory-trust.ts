@@ -1,6 +1,6 @@
 import { nameIsCommand } from "../../packages/shared/tool-name.ts";
 import { routineStartOf } from "../../packages/shared/routine-run.ts";
-import { SCRIPTABLE_TOOL_NAMES, TAKO_SCRIPT_TOOL } from "./drivers/agents-script-tool.ts";
+import { TAKO_SCRIPT_TOOL } from "./drivers/agents-script-tool.ts";
 import { previewIsPartial } from "./tool-summary.ts";
 
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,
@@ -51,6 +51,7 @@ const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|nc
 
 type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
+const TOOL_NAMES_IN_SCRIPT = /[a-z]+(?:_[a-z]+)+/g;
 const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {
@@ -58,7 +59,7 @@ function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boole
   if (!name || OWN_TOOL.test(name)) return false;
   if (name === TAKO_SCRIPT_TOOL) {
     const script = typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "");
-    return previewIsPartial(script) || [...SCRIPTABLE_TOOL_NAMES].some((called) => script.includes(called) && readsOutside({ name: called }, pullsAreOwn));
+    return previewIsPartial(script) || (script.match(TOOL_NAMES_IN_SCRIPT) ?? []).some((called) => readsOutside({ name: called, input: script }, pullsAreOwn));
   }
   if (OUTSIDE_TOOL.test(name)) return true;
   const command = `${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`;

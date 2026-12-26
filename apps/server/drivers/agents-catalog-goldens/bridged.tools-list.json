@@ -97,7 +97,7 @@
     },
     {
       "name": "run_tako_script",
-      "description": "Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you. `await tako(tool, args)` calls one tool of this server by its name with that tool's own arguments, e.g. `await tako(\"list_bots\", {})`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. Lookups, searches, quiet changes and tako_action work in a script; sends, secrets and cards of other tools stay direct calls. A tako_action that needs the person's yes waits for one card, and that yes covers every repeat of the Action in the script. A no, and any other call that is refused or needs the person's approval, ends the script; what already ran stays done. Also there: `await sleep(ms)` and console.log; no files, network or shell. Limits: 500 calls, 120 seconds, 20000 characters of output.",
+      "description": "Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you, and the last 4 pictures its calls gave. `await tako(tool, args)` calls one tool of this server by its name with that tool's own arguments, e.g. `await tako(\"list_bots\", {})`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. A call in a script has the permissions of a direct one. Where that needs the person's yes, the script waits for the card, and one yes covers its repeats: the same Action or setting, or every command on that computer. A no ends the script; what already ran stays done. Secrets stay out: request_credential, use_secret, fill_login, connect_ai_key and a call that carries a secret are direct calls, and end the script. Also there: `await sleep(ms)` and console.log; no files, network or shell of its own. Limits: 500 calls, 600 seconds without the waits for cards, 20000 characters of output.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -109,8 +109,8 @@
           "timeout_ms": {
             "type": "integer",
             "minimum": 100,
-            "maximum": 120000,
-            "description": "Default 30000."
+            "maximum": 600000,
+            "description": "Default 120000."
           }
         },
         "required": [

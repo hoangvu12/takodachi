@@ -72,7 +72,6 @@ export interface ToolCallResult {
   isError?: boolean;
   images?: McpImage[];
   structured?: Json;
-  waitsForPerson?: true;
 }
 
 export interface McpImage { type: "image"; mimeType: string; data: string }
@@ -488,7 +487,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     });
     const shown = botName || (typeof r.name === "string" ? r.name : "") || "the new bot";
     if (r.state === "pending") {
-      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.`, waitsForPerson: true };
+      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.` };
     }
     if (!r.id) return completedProposalResult(r, `creating @${shown}`) ?? { text: `@${shown} was not created.`, isError: true };
     const routines = Array.isArray(r.suggestedRoutines) ? r.suggestedRoutines.filter((line): line is string => typeof line === "string") : [];
@@ -645,7 +644,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(isRecord(args.meta) ? { meta: args.meta } : {}) }),
     });
     if (!ok || r.ok !== true) return { text: String(r.error ?? "Memory update was not confirmed."), isError: true };
-    if (r.status === "unconfirmed") return { text: String(r.note), waitsForPerson: true };
+    if (r.status === "unconfirmed") return { text: String(r.note) };
     if (r.status === "forgotten") return { text: `Forgotten from ${String(r.path)}. Confirm it to the person in one plain line.` };
     if (r.status === "known") return { text: `Already saved in ${String(r.path)}: nothing to add.` };
     return { text: `Saved in ${String(r.path)}. Acknowledge it in a few words.` };
@@ -798,7 +797,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const proposal = args.action === "update" ? `updating skill “${nameLabel}”` : `new skill “${nameLabel}”`;
     return {
       text: `A confirmation card is now visible to the user for ${proposal}.${warningText}\n\n${status} End this turn and wait for the decision.`,
-      waitsForPerson: true,
     };
   }
   if (name === "mcp_server") {

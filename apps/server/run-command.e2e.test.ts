@@ -71,6 +71,55 @@ afterAll(async () => {
   await removeTempDir(scratch);
 }, 60_000);
 
+describe("run_command in a script", () => {
+  const script = (commands: string[]) => `
+    const said = [];
+    for (const command of ${JSON.stringify(commands)}) said.push(await tako("run_command", { device: "server-a", command }));
+    return said.join("|");`;
+  const scriptRows = async (threadId: string) => (await rows(threadId)).flatMap((row) => (row.tool?.name.endsWith("run_tako_script") && row.tool.ok !== undefined ? [row.tool] : []));
+
+  async function runScript(bot: { id: string; threadId: string }, code: string, answer?: "allow" | "deny"): Promise<{ ok: boolean; text: string }> {
+    writeFileSync(toolsFile, JSON.stringify([{ server: "agents", tool: "run_tako_script", arguments: { script: code } }]));
+    await api(desktopD, "POST", `/api/bots/${bot.id}/messages`, { text: "Run it." });
+    if (answer) {
+      await expect.poll(async () => (await openCards(bot.threadId)).length, { timeout: 60_000 }).toBe(1);
+      const [card] = await openCards(bot.threadId);
+      expect(card!.title).toBe("server-a");
+      expect(card!.subtitle).toContain(code.trim());
+      await api(desktopD, "POST", `/api/threads/${bot.threadId}/respond`, { requestId: card!.requestId, behavior: answer });
+    }
+    await expect.poll(async () => (await scriptRows(bot.threadId)).length, { timeout: 90_000 }).toBe(1);
+    await runControlTako(["wait", "--bot", bot.id, "--timeout", "60", "--url", desktopD.url]);
+    const row = (await scriptRows(bot.threadId))[0]!;
+    return { ok: row.ok === true, text: row.output ?? "" };
+  }
+
+  it("runs every command on that Device after one yes, with the script on the card", async () => {
+    const bot = await newBot("Script asks", "ask");
+    const { ok, text } = await runScript(bot, script(["echo heron", "echo osprey"]), "allow");
+    expect(ok, text).toBe(true);
+    expect(text).toContain("heron");
+    expect(text).toContain("osprey");
+    expect((await rows(bot.threadId)).filter((row) => row.card?.tool === "run_command")).toHaveLength(1);
+  }, 120_000);
+
+  it("runs none after a no", async () => {
+    const bot = await newBot("Script denied", "ask");
+    const { ok, text } = await runScript(bot, script(["echo heron", "echo osprey"]), "deny");
+    expect(ok).toBe(false);
+    expect(text).toContain("did not allow running this on server-a");
+    expect(text).not.toContain("--- stdout ---");
+  }, 120_000);
+
+  it("asks nothing at Full access", async () => {
+    const bot = await newBot("Script full", "full");
+    const { ok, text } = await runScript(bot, script(["echo heron"]));
+    expect(ok, text).toBe(true);
+    expect(text).toContain("heron");
+    expect((await rows(bot.threadId)).filter((row) => row.card)).toEqual([]);
+  }, 120_000);
+});
+
 describe("run_command on another Device", () => {
   it("runs on B in B's own shell, from B's home, and returns B's output and exit code, without asking at Full access", async () => {
     const bot = await newBot("Runner", "full");

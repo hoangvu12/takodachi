@@ -5,7 +5,7 @@ export const JOB_TOOL = "background_job";
 
 export async function callJobTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse("/api/internal/jobs", { method: "POST", body: JSON.stringify(args) });
-  return ok ? { text: String(body.text ?? ""), structured: body.data as Json | undefined, ...(body.requestId ? { waitsForPerson: true } : {}) } : { text: String(body.error ?? "The background job did not go through. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text ?? ""), structured: body.data as Json | undefined } : { text: String(body.error ?? "The background job did not go through. Try again shortly."), isError: true };
 }
 
 export const JOB_TOOL_DEFINITION = {

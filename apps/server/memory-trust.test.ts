@@ -74,6 +74,8 @@ describe("whether a turn read outside content", () => {
     const script = (code: string) => readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: "mcp__agents__run_tako_script", input: toolDetailPreview({ script: code }) } }]);
     expect(script('await tako("web_search_many", { queries: ["tides"] })')).toBe(true);
     expect(script('await tako("session_search", { query: "tides" }); await tako("list_bots")')).toBe(false);
+    expect(script('await tako("run_command", { device: "desk", command: "curl -s https://tides.example" })')).toBe(true);
+    expect(script('await tako("run_command", { device: "desk", command: "ls" })')).toBe(false);
     expect(script(`${"// notes\n".repeat(1_000)}await tako("web_search_many", { queries: ["tides"] })`)).toBe(true);
   });
 
