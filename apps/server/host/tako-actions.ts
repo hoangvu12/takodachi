@@ -178,7 +178,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
     const request: AskFirstRequest = {
-      tool: TAKO_ACTION_CARD, subject: action.title, change: undone ? change : changeInWords(call, true),
+      tool: TAKO_ACTION_CARD, kind: action.kind, subject: action.title, change: undone ? change : changeInWords(call, true),
       ...(askEachTime ? { evenWithFullAccess: true } : { oncePerScript: action.id }),
       ...(widens ? { settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
@@ -201,8 +201,9 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (wanted.rows.every(isAlreadySo)) return ctx.json(ctx.res, 200, { text: `Nothing to change:\n${settingsInWords(wanted, undefined).subtitle}` });
     const words = settingsInWords(wanted, conversationLanguage(ctx.threadId));
     const widens = changesWhatTheBotMayDo(wanted.rows);
-    const asked = widens || calls.some(({ action, input }) => action.asksFirst(input)) ? await ctx.ask({
-      tool: TAKO_ACTION_CARD, subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
+    const firstToAsk = calls.find(({ action, input }) => action.asksFirst(input));
+    const asked = widens || firstToAsk ? await ctx.ask({
+      tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
       ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, allowMoreComputers(wanted.rows)]) }),
       ...(leavesBehind || allowMoreComputers(wanted.rows) ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
     }) : undefined;

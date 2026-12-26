@@ -216,7 +216,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     const requestId = newId();
     const message = deps.store.appendMessage(spec.threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(undefined, "server.jobs.askTitle", { label: spec.label }), subtitle: what.slice(0, 300), options: ["Allow", "Deny"], requestId, requestType: "permission", tool: JOB_TOOL, fixedOptions: true },
+      card: { title: serverLine(undefined, "server.jobs.askTitle", { label: spec.label }), subtitle: what.slice(0, 300), options: ["Allow", "Deny"], requestId, requestType: "permission", tool: JOB_TOOL, actionKind: "start-work", fixedOptions: true },
     });
     asking.set(requestId, { spec, messageId: message.id });
     const bot = deps.store.bot(spec.botId);

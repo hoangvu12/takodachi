@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { samplePath, serverRoutes } from "../testing/server-routes.ts";
 import { describeAction } from "./call.ts";
-import { ACTION_CATALOG, BORDERLINE, findAction } from "./index.ts";
+import { ACTION_CATALOG, findAction } from "./index.ts";
 
 describe("the Action catalog", () => {
   const routes = serverRoutes();
@@ -72,10 +72,8 @@ describe("the Action catalog", () => {
     expect(asks("thread.set-title", { title: "x" })).toBe(false);
   });
 
-  it("gives every entry a unique id, and decides each borderline entry in one place", () => {
+  it("gives every entry a unique id", () => {
     const ids = ACTION_CATALOG.map((action) => action.id);
     expect(ids.length).toBe(new Set(ids).size);
-    expect(Object.keys(BORDERLINE).filter((id) => !ids.includes(id))).toEqual([]);
-    expect(findAction("folder.delete")?.risk).toBe("everyday");
   });
 });

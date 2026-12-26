@@ -97,6 +97,7 @@ function pushApprovalCard(
       options: ["Allow", "Deny", "Always allow"],
       requestId,
       tool: action,
+      actionKind: "message-bot",
       allowKey: peerAllowKey(action, target.id),
     },
   });

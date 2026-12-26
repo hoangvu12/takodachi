@@ -26,7 +26,7 @@ function world(status: RoutineRun["status"] | null = "waiting") {
   const answers: string[] = [];
   const ended = new AbortController();
   void requestPeerApproval(bus, bot, teammate, "Send Olive the numbers", "ask_bot").then((answer) => answers.push(`teammate ${answer}`));
-  void askFirst({ store }, bot, bot.threadId, { tool: "tako_action_card", subject: "Delete the old chats", change: "14 chats" }, ended.signal).then((answer) => answers.push(`ask ${answer}`));
+  void askFirst({ store }, bot, bot.threadId, { tool: "tako_action_card", kind: "delete-data", subject: "Delete the old chats", change: "14 chats" }, ended.signal).then((answer) => answers.push(`ask ${answer}`));
   const cards = () => store.messagesFor(bot.threadId).flatMap((message) => message.card?.requestId ? [message.card] : []);
   return {
     approvals, cards,

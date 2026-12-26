@@ -8,8 +8,7 @@ import { KEYS } from "./keys.ts";
 import { MCP } from "./mcp.ts";
 import { PEOPLE } from "./people.ts";
 
-export type { Action, Method, Risk } from "./action.ts";
-export { BORDERLINE } from "./borderline.ts";
+export type { Action, Method } from "./action.ts";
 
 export const ACTION_CATALOG: readonly Action[] = [...BOTS, ...CHATS, ...COMPUTERS, ...DESKTOP_APP, ...DEVICES, ...KEYS, ...MCP, ...PEOPLE];
 

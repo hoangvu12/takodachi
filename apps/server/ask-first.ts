@@ -1,3 +1,4 @@
+import type { ActionKind } from "../../packages/shared/action-kinds.ts";
 import { ASK_FIRST_CARDS, type AskFirstCard } from "../../packages/shared/ask-first.ts";
 import type { SettingsChange } from "../../packages/shared/settings-change.ts";
 import { newId } from "./contracts.ts";
@@ -17,6 +18,7 @@ export interface AskFirstBus {
 
 export interface AskFirstRequest {
   tool: AskFirstCard;
+  kind: ActionKind;
   subject: string;
   change: string;
   evenWithFullAccess?: true;
@@ -58,7 +60,7 @@ export function askFirst(
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: [ask.forScript ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.forScript ? { forScript: true } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
+      card: { title: ask.subject, subtitle: ask.change, options: [ask.forScript ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.forScript ? { forScript: true } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
     pending.set(requestId, entry);

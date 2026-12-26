@@ -5,6 +5,7 @@ import type { RouteCall } from "../answer-as.ts";
 import { doneInWords, type PlaceReader } from "../app-places.ts";
 import { serverLine } from "../server-lines.ts";
 import type { Action } from "./action.ts";
+import { asksToday } from "./asks-today.ts";
 import { ACTION_CATALOG } from "./index.ts";
 import { ACTION_LABELS, type ActionLabel, type ActionLabels, type Control, type Label } from "./labels.ts";
 
@@ -63,8 +64,8 @@ export function describeAction(action: Action, reader: PlaceReader = { language:
     const options = choices(field);
     return `${name}${required.has(name) ? "" : "?"}${options ? ` = ${options.join("|")}` : ""}`;
   });
-  const kind = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : action.risk === "approval" ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
-  return `${action.id}: ${action.title} (${kind}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
+  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : asksToday(action.kind) ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
+  return `${action.id}: ${action.title} (${whoDecides}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
 }
 
 export function routeCall(action: Action, input: Record<string, unknown>, device?: string): RouteCall {

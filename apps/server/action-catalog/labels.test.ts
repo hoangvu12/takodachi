@@ -86,8 +86,8 @@ describe("an Action's labels", () => {
 
 describe("the check of the labels", () => {
   it("stops a new changing Action without a label or a reason", () => {
-    const sing = action("bot.sing", "POST /api/bots/:id/sing", "Let a bot sing", {}, { risk: "everyday" });
-    const look = action("bot.songs", "GET /api/bots/:id/songs", "See a bot's songs", {}, { risk: "everyday" });
+    const sing = action("bot.sing", "POST /api/bots/:id/sing", "Let a bot sing", {}, { kind: "small-change" });
+    const look = action("bot.songs", "GET /api/bots/:id/songs", "See a bot's songs", {}, { kind: "small-change" });
     const missing = [`bot.sing has no label: add the key of its button, switch or menu row to ${LABELS_FILE}, or { noControl: "why it has none" }`];
     expect(withoutLabelOrReason([...ACTION_CATALOG, sing, look], ACTION_LABELS)).toEqual(missing);
     expect(withoutLabelOrReason([...ACTION_CATALOG, sing], { ...ACTION_LABELS, "bot.sing": { noControl: "" } })).toEqual(missing);

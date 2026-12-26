@@ -513,7 +513,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if ("existing" in fields) return { status: 200, body: { ...fields.existing, existing: true } };
     const travels = fields.servers.filter((name) => !deps.staysHere(name));
     let mcp = fields.servers.filter((name) => deps.staysHere(name)).map((name) => `${name}: not on that thread, it runs only on ${link.name}. Only servers reached by a web address go along.`);
-    const asked = await scope?.ask({ tool: DEVICE_THREAD_CARD, subject: device.name, change: `#${title}\n\n${message}`, oncePerScript: `${DEVICE_THREAD_CARD}:${device.id}` });
+    const asked = await scope?.ask({ tool: DEVICE_THREAD_CARD, kind: "other-device", subject: device.name, change: `#${title}\n\n${message}`, oncePerScript: `${DEVICE_THREAD_CARD}:${device.id}` });
     if (asked === "deny") return { status: 403, body: { error: `The person did not allow starting #${title} on ${device.name}, so it did not start.` } };
     const parent = { botId: from.id, botName: from.name, threadId: fromThreadId };
     const sentOrigin: WorkOrigin = origin.kind === "user" ? { kind: "user", request: origin.request } : origin;

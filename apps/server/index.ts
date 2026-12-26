@@ -10112,7 +10112,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const asked = await readInternalBody();
         const change = scriptRun && emailChangeIn(asked);
         const answer = async () => proactive.fence.refusedEmail(internalSender, internalCapability.threadId, asked)
-          ?? (change && await askPerson({ tool: TAKO_ACTION_CARD, subject: change.title, change: change.text, oncePerScript: change.title }) === "deny" ? emailError(NOT_ALLOWED) : undefined)
+          ?? (change && await askPerson({ tool: TAKO_ACTION_CARD, kind: "app-change", subject: change.title, change: change.text, oncePerScript: change.title }) === "deny" ? emailError(NOT_ALLOWED) : undefined)
           ?? emailHost.handle(asked, internalCapability, requireActiveInternalCapability, scriptRun && ((call) => { scriptRun.heldForTheEnd.push(call); }));
         return jsonWhenReady(res, answer().then((result) => ({ result })));
       }

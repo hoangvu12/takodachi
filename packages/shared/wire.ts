@@ -707,6 +707,7 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   decider?: string;
   /** Present when this card is a live provider ask (approval/question). */
   requestId?: string;
+  actionKind?: import("./action-kinds.ts").ActionKind;
   /** permission cards: the tool being requested. */
   tool?: string;
   /** permission cards for a connected app's tool: the app, the action in a few plain words (the tool's own title, or its

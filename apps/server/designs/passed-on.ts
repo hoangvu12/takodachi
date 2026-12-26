@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import type { DeviceLink } from "../device-link/link.ts";
@@ -16,7 +17,8 @@ const CALL_MS = 5 * 60_000;
 const FILE_MS = 60_000;
 
 const answerSchema = z.object({ status: z.number().int(), body: z.record(z.string(), z.unknown()), exported: carriedExport.optional() });
-const askSchema = z.object({ ask: z.object({ tool: z.literal(TAKO_ACTION_CARD), subject: z.string(), change: z.string() }) });
+const kindNames = Object.keys(ACTION_KINDS) as [ActionKind, ...ActionKind[]];
+const askSchema = z.object({ ask: z.object({ tool: z.literal(TAKO_ACTION_CARD), kind: z.enum(kindNames), subject: z.string(), change: z.string() }) });
 
 const designCall = linkRoute("design-call",
   z.object({

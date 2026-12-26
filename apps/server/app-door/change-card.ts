@@ -1,4 +1,5 @@
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
+import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import type { AppListing } from "../../../packages/shared/connected-apps.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { appActionCard, toolCallFacts } from "../mcp-tool-hints.ts";
@@ -43,7 +44,7 @@ export function createChangeCard({ store, requests, holdMs, language, notify, de
     const subtitle = `${shownInput(call, spoken)}${forScript ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
     const card = store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, appAction: appAction(call, app), ...(forScript ? { forScript } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(forScript ? { forScript } : {}) },
     });
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };
     decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });

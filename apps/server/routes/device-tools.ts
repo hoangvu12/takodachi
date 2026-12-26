@@ -64,7 +64,7 @@ export function createDeviceToolRoutes(deps: {
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
     const refused = deps.refusal(device.id);
     if (refused) return json(res, 403, { error: refused });
-    if (await deps.ask({ tool: RUN_COMMAND_TOOL, subject: device.name, change: command, oncePerScript: `${RUN_COMMAND_TOOL}:${device.id}` }) === "deny") {
+    if (await deps.ask({ tool: RUN_COMMAND_TOOL, kind: "remote-command", subject: device.name, change: command, oncePerScript: `${RUN_COMMAND_TOOL}:${device.id}` }) === "deny") {
       return json(res, 403, { error: `The person did not allow running this on ${device.name}, so it did not run.` });
     }
     const resolved = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
