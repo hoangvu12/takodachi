@@ -14,6 +14,7 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the dead-click guard: set TAKO_UI_E2E=1 for isolated browser qualification");
 const ONLY = process.env.TAKO_DEAD_CLICKS_ONLY;
+const [PART, PARTS] = (process.env.TAKO_GALLERY_PART || "1/1").split("/").map(Number) as [number, number];
 const started = Date.now();
 const log = (line: string) => console.log(`[dead-clicks ${Math.round((Date.now() - started) / 1000)}s] ${line}`);
 
@@ -74,7 +75,7 @@ const crawlPage = (tab: ChromeTab, url: string, ready: string): CrawlPage => ({
 
     const pool = lanePool(lanes);
     const only = process.env.TAKO_DEAD_CLICKS_SCENARIOS?.split(",");
-    const scenarios = !ONLY || ONLY === "gallery" ? SCENARIOS.filter((one) => !only || only.includes(one.id)) : [];
+    const scenarios = !ONLY || ONLY === "gallery" ? SCENARIOS.filter((one) => !only || only.includes(one.id)).filter((_, index) => index % PARTS === PART - 1) : [];
     const crawls = await Promise.allSettled([
       ...(!ONLY || ONLY === "app" ? [crawlDeadClicks(pool, (lane) => crawlPage(lane.tab!, lane.app!.previewUrl, "[data-tour=composer] textarea"),
         { name: "app", budget: Number(process.env.TAKO_DEAD_CLICKS_BUDGET) || 25, log })] : []),
