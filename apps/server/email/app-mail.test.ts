@@ -81,7 +81,7 @@ describe("an app's email after the person's yes", () => {
     const sent: unknown[] = [];
     const apps: AppMailbox = {
       ...mailbox(given.stored ?? {}),
-      runAppMail: async ({ call: one }) => { sent.push(one); return given.outcome ?? { outcome: "sent", messageId: "x1" }; },
+      runApproved: async ({ call: one }) => { sent.push(one); return given.outcome ?? { outcome: "sent", messageId: "x1" }; },
       withAccountNow: async () => given.now ?? null,
     };
     const card: CardEmail = { requestId: "r1", botId: "b1", threadId: "t1", messageId: "m1", files: [], revision: 1, edited: false, state: "sending", call: call("gmail/gmail_send_draft", { draft_id: "d1" }), review: GMAIL_DRAFT, ...given.card };

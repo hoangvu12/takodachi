@@ -5,6 +5,7 @@ import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first.ts";
 import type { AskFirstCardRequest, AskFirstOutcome, AskFirstRequest } from "./ask-first.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { HeldCall } from "./script-lists.ts";
+import { serverLine } from "./server-lines.ts";
 
 export const SCRIPT_RUN_HEADER = "x-tako-script-run";
 
@@ -12,11 +13,13 @@ const running = new Map<string, ScriptRun>();
 
 export const scriptRunOf = (headers: IncomingHttpHeaders): ScriptRun | undefined => running.get(String(headers[SCRIPT_RUN_HEADER]));
 
+export const mayRepeat = (name: string, language?: string): string => serverLine(language, "server.approval.forScript", { name });
+
 export class ScriptRun {
   readonly id = randomUUID();
   private readonly botName: string;
   private readonly script: string;
-  private readonly answers = new Map<string, Promise<AskFirstOutcome>>();
+  private readonly answers = new Map<string, Promise<unknown>>();
   readonly heldForTheEnd: HeldCall[] = [];
   private openCards = 0;
   private waitingSince = 0;
@@ -52,22 +55,21 @@ export class ScriptRun {
 
   async ask(request: AskFirstRequest, showCard: (card: AskFirstCardRequest) => Promise<AskFirstOutcome>): Promise<AskFirstOutcome> {
     const key = request.oncePerScript;
-    const answer = await (key === undefined
-      ? this.whileCardIsOpen(showCard(request))
-      : this.oneAnswerFor(key, () => this.whileCardIsOpen(showCard({ ...request, change: this.changeForScript(request), forScript: true }))));
-    if (answer === "deny") this.declined = true;
-    return answer;
+    return this.askOnce(key, () => showCard(key === undefined ? request : { ...request, change: this.changeForScript(request), forScript: true }), (answer) => answer === "deny");
   }
 
-  private oneAnswerFor(key: string, ask: () => Promise<AskFirstOutcome>): Promise<AskFirstOutcome> {
-    const answer = this.answers.get(key) ?? ask();
-    this.answers.set(key, answer);
+  async askOnce<T>(key: string | undefined, showCard: () => Promise<T>, isNo: (answer: T) => boolean): Promise<T> {
+    const known = key === undefined ? undefined : this.answers.get(key) as Promise<T> | undefined;
+    const asked = known ?? this.whileCardIsOpen(showCard());
+    if (key !== undefined) this.answers.set(key, asked);
+    const answer = await asked;
+    if (isNo(answer)) this.declined = true;
     return answer;
   }
 
   private changeForScript({ tool, subject, change }: AskFirstRequest): string {
     return tool === RUN_COMMAND_TOOL
       ? `${change}\n\n${this.botName}'s script may run more commands on ${subject}: your answer counts for all of them. The script:\n${redactSecretsInText(this.script)}`
-      : `${change}\n${this.botName}'s script may do this many times: your answer counts for all of them.`;
+      : `${change}\n${mayRepeat(this.botName)}`;
   }
 }

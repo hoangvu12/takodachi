@@ -51,7 +51,7 @@ const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|nc
 
 type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
-const TOOL_NAMES_IN_SCRIPT = /[a-z]+(?:_[a-z]+)+/g;
+const TOOL_NAMES_IN_SCRIPT = /EMAIL_[A-Z_]+|(?:gmail|googlecalendar)\.[a-z_]+|[a-z]+(?:_[a-z]+)+/g;
 const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {

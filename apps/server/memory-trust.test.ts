@@ -76,6 +76,8 @@ describe("whether a turn read outside content", () => {
     expect(script('await tako("session_search", { query: "tides" }); await tako("list_bots")')).toBe(false);
     expect(script('await tako("run_command", { device: "desk", command: "curl -s https://tides.example" })')).toBe(true);
     expect(script('await tako("run_command", { device: "desk", command: "ls" })')).toBe(false);
+    expect(script('await tako("EMAIL_READ_MESSAGE", { uid: 9 })')).toBe(true);
+    expect(script('await tako("gmail.search_emails", { query: "tides" })')).toBe(true);
     expect(script(`${"// notes\n".repeat(1_000)}await tako("web_search_many", { queries: ["tides"] })`)).toBe(true);
   });
 

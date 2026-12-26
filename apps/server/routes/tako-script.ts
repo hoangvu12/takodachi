@@ -1,5 +1,5 @@
 import { callScriptTool, type ToolResult } from "../computers/code-mode/script-tool.ts";
-import { callFromScript, type ScriptTurn } from "../drivers/agents-script-call.ts";
+import { callFromScript, type ScriptHost, type ScriptTurn } from "../drivers/agents-script-call.ts";
 import { TAKO_SCRIPT_PATH, TAKO_SCRIPT_TIME } from "../drivers/agents-script-tool.ts";
 import type { HeldCall } from "../script-lists.ts";
 import { ScriptRun } from "../script-run.ts";
@@ -8,7 +8,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface TakoScriptDeps {
   turn: ScriptTurn | undefined;
   botName: string;
-  showStatus(status: string): void;
+  host: ScriptHost;
   showList(calls: HeldCall[]): string;
   live(): boolean;
   readBody(): Promise<unknown>;
@@ -29,7 +29,7 @@ export function createTakoScriptRoute(deps: TakoScriptDeps): RouteHandler {
     res.once("close", () => { if (!res.writableEnded) abort.abort(); });
     try {
       const result = await callScriptTool(args, "tako", async (step, stop) =>
-        deps.live() ? callFromScript(turn, run, step, stop, deps.showStatus) : { ends: "The turn ended, so the script was stopped." }, abort.signal, { time: TAKO_SCRIPT_TIME, clock: run.clockWithoutWaits });
+        deps.live() ? callFromScript(turn, run, step, stop, deps.host) : { ends: "The turn ended, so the script was stopped." }, abort.signal, { time: TAKO_SCRIPT_TIME, clock: run.clockWithoutWaits });
       return json(res, 200, withHeldCalls(result, run.heldForTheEnd));
     } finally {
       run.end();

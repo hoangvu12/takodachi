@@ -10,7 +10,7 @@ import type { CardEmail, MailOutcome } from "./cards.ts";
 
 export interface AppMailbox {
   runRead(input: { botId: string; app: string; account: string; action: string; input: unknown }): Promise<unknown>;
-  runAppMail(input: { botId: string; threadId: string; call: ConnectorCall; files: MailFile[] }): Promise<MailOutcome>;
+  runApproved(input: { botId: string; threadId: string; call: ConnectorCall; files: MailFile[] }): Promise<MailOutcome>;
   withAccountNow(call: ConnectorCall): Promise<ConnectorCall | null>;
 }
 
@@ -127,7 +127,7 @@ export async function sendThroughApp(apps: AppMailbox, { botId, threadId, call, 
     if (!now) return { outcome: "failed", reason: "This draft can't be read any more." };
     if (JSON.stringify(now) !== JSON.stringify(review)) return { outcome: "changed", what: review.subject ? `"${review.subject}"` : "The draft", review: now };
   }
-  const result = await apps.runAppMail({ botId, threadId, call, files });
+  const result = await apps.runApproved({ botId, threadId, call, files });
   if (result.outcome !== "changed") return result;
   const again = await apps.withAccountNow(call).catch(() => null);
   return { outcome: "failed", reason: `${result.what[0]!.toUpperCase()}${result.what.slice(1)}.`, ...(again?.app ? { nextTap: { call: again, review: review && { ...review, from: senderOf(again as AppMailCall, appMailOf(again)?.review?.from) } } } : {}) };

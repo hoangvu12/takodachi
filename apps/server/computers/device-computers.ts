@@ -37,8 +37,8 @@ export interface DeviceComputersDeps {
   tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
 }
 
-const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
-const SAID_NO = "The person said no to using this computer, so nothing ran.";
+export const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
+export const SAID_NO = "The person said no to using this computer, so nothing ran.";
 
 const STOP_IN_CHAT: Record<ComputerStop, ComputerTrouble> = {
   pressed: "stopped", used: "interrupted", locked: "locked", asleep: "offline", "app-closed": "no-app", failed: "failed",

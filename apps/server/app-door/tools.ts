@@ -22,7 +22,7 @@ export interface AppToolsDeps {
   keep(botId: string, threadId: string, files: AppFile[]): string[];
 }
 
-export type AppToolResult = { content: { type: "text"; text: string }[]; isError?: true };
+export type AppToolResult = { content: { type: "text"; text: string }[]; isError?: true; structuredContent?: { data: unknown } };
 
 type Args = Record<string, unknown>;
 const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
@@ -155,8 +155,9 @@ export function createAppTools(deps: AppToolsDeps) {
       const kept = new Map(deps.keep(turn.botId, turn.threadId, answer.files).map((path, index) => [answer.files[index]!.ref, path]));
       const files = filePaths(answer.output).flatMap((ref) => kept.get(ref) ?? []);
       const output = typeof answer.output === "string" ? answer.output : JSON.stringify(answer.output ?? null);
-      const records = recordsText(door.listingOf(request.app)?.label ?? request.app, [...kept].reduce((shown, [ref, path]) => shown.replaceAll(JSON.stringify(ref), JSON.stringify(path)), output));
-      return said(files.length ? `${records}\nFiles you can open: ${files.join(", ")}` : records);
+      const shown = [...kept].reduce((text, [ref, path]) => text.replaceAll(JSON.stringify(ref), JSON.stringify(path)), output);
+      const records = recordsText(door.listingOf(request.app)?.label ?? request.app, shown);
+      return { ...said(files.length ? `${records}\nFiles you can open: ${files.join(", ")}` : records), ...(turn.script ? { structuredContent: { data: typeof answer.output === "string" ? shown : JSON.parse(shown) } } : {}) };
     }
     if (answer.waits) return said(answer.text);
     if (!answer.reconnect || !answer.app) return refused(answer.text);

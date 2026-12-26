@@ -2,14 +2,20 @@ import { randomUUID } from "node:crypto";
 
 import { SCRIPT_LIST_CARD } from "../../packages/shared/ask-first.ts";
 import type { ScriptListItem } from "../../packages/shared/script-list.ts";
+import type { ConnectorCall } from "../../packages/shared/outbound.ts";
+import type { Attachment } from "./email/attachments.ts";
+import type { CardEmail } from "./email/cards.ts";
 import type { HeldAction } from "./host/tako-actions.ts";
 import { oneLine } from "./host/text-clip.ts";
 import { buildNotification, type Notification } from "./notify.ts";
 import type { BotRecord } from "./store.ts";
 import { WaitingCards, type WaitingCard, type WaitingCardsDeps } from "./waiting-cards.ts";
 
-export type HeldCall = HeldAction;
-export type HeldOutcome = { state: "done" } | { state: "failed"; error: string };
+interface HeldAppCall { title: string; text: string; call: ConnectorCall; files: Attachment[] }
+export interface HeldSend extends HeldAppCall { kind: "send"; email?: Pick<CardEmail, "review" | "ownMailbox" | "inReplyToId"> }
+export interface HeldChange extends HeldAppCall { kind: "change" }
+export type HeldCall = HeldAction | HeldSend | HeldChange;
+export type HeldOutcome = { state: "done"; error?: string } | { state: "failed"; error: string } | { state: "unknown" };
 
 interface ScriptList extends WaitingCard {
   calls: HeldCall[];
@@ -31,7 +37,7 @@ const lineOf = ({ title, text }: ScriptListItem) => oneLine(`${title}: ${text}`,
 const numbered = (lines: readonly string[]) => lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
 
 function outcomeInWords(item: ScriptListItem): string {
-  if (item.state === "done") return "done";
+  if (item.state === "done") return item.error ? `done, but ${item.error}` : "done";
   return item.state === "failed" ? `not done: ${item.error}` : NOTHING_CONFIRMED;
 }
 

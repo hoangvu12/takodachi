@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const bot = { id: "b1", name: "Scout", color: "teal" as const, notifications: false };
-const call = (name: string): HeldCall => ({ action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "" });
+const call = (name: string): HeldCall => ({ kind: "action", action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "" });
 
 function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) {
   const rows: Array<{ id: string; card: OptionCardData }> = [];
@@ -33,7 +33,7 @@ function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) 
     const lists = createScriptLists({
       store, dataDir: dir, notify: () => {}, cannotStartNow: () => false,
       startTurn: async (_botId, threadId) => { turns.push(threadId); },
-      run: async (_by, { input }) => { done.push(String(input.id)); return outcomeOf(String(input.id)); },
+      run: async (_by, held) => { const name = held.text.replace("bot: ", ""); done.push(name); return outcomeOf(name); },
     });
     lists.start();
     return lists;

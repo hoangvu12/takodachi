@@ -1,7 +1,7 @@
 import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
 import { DECLINED_BEFORE, sendDecline, sendKey } from "../../packages/shared/declined-sends.ts";
 
-import { mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
+import { emailText, mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
 import type { ConnectorCall, SendResult } from "../../packages/shared/outbound.ts";
 import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP, reviewsEmail } from "../../packages/shared/outbound.ts";
@@ -14,6 +14,7 @@ import type { Attachment } from "./email/attachments.ts";
 import type { EmailCards } from "./email/cards.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
+import type { HeldCall } from "./script-lists.ts";
 import type { OutboundCounts } from "./outbound-counts.ts";
 import type { OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
@@ -53,6 +54,8 @@ const POST_TITLE = serverLine(undefined, "server.messageReview.postTitle");
 const MESSAGE_OPTIONS = ["Send", "Don't send"];
 const POST_OPTIONS = ["Post", "Don't send"];
 const SEND_TITLE = "Send on your behalf?";
+export const QUEUED = JSON.stringify({ queued: true });
+const QUEUED_SEND = { ok: false, waits: true, text: QUEUED } as const;
 const TURN_ENDED = "Tako did not send this: the work that asked for it had already ended.";
 export const EMAIL_ALONE = "Tako did not run this call: an email goes out in a call of its own, so the person can read each one. Send each email in its own call, and make the other calls separately.";
 export const APP_PURCHASE_REFUSAL = "Tako did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
@@ -93,6 +96,8 @@ export interface OutboundHold {
   /** A send spends the day's allowance (Full access with no rule of its own, or "allow") or waits on the "Send on your behalf?" card. `fullAccess`: the turn runs at Full access. */
   hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; active: () => boolean;
     nonSendingCalls?: number;
+    attachments?: Attachment[];
+    holdForScriptEnd?: (call: HeldCall) => void;
     emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
   /** At dispatch time: a send with an allowance reserves against its cap; otherwise the hold must have been approved. Throws the refusal text. */
   reserve(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; approved: boolean }): void;
@@ -158,7 +163,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, emailDetails }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -201,7 +206,16 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         if (!active()) return refuseOutbound(TURN_ENDED);
         const review = ask.review ? { ...ask.review, ...reviewOverrides } : savedDraft ?? null;
         const sized = review && files.length ? { ...review, files: files.map(({ filename, size }, index) => ({ name: review.files?.[index]?.name ?? filename, size })) } : review;
+        if (holdForScriptEnd) {
+          holdForScriptEnd({ kind: "send", title: `Send an email from ${ownMailbox ?? app ?? outboundTool}`, text: sized ? emailText(sized) : outboundCard(outboundCalls, Infinity).summary, call: outboundCalls[0]!, email: { review: sized, ownMailbox, inReplyToId }, files });
+          return QUEUED_SEND;
+        }
         return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId }) };
+      }
+      if (holdForScriptEnd) {
+        const [title, text] = ask.kind === "message" ? [`${ask.message.post ? "Post" : "Send a message"} with ${app ?? outboundTool}`, messageText(ask.message)] : [`Use ${[app, calls[0]!.label].filter(Boolean).join(": ")}`, outboundCard(outboundCalls, Infinity).summary];
+        holdForScriptEnd({ kind: "send", title, text, call: outboundCalls[0]!, files: attachments });
+        return QUEUED_SEND;
       }
       const outboundRequest = { tool: outboundTool, app, calls };
       const card: CardInput = ask.kind === "message"
@@ -257,11 +271,11 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
 
 export type OwnEmailAnswer = { ok: true } | { ok: false; text: string; waits?: true };
 
-export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; active: () => boolean }): Promise<OwnEmailAnswer> {
-  const { bot, active, mail, ...rest } = input;
+export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
+  const { bot, active, mail, holdForScriptEnd, ...rest } = input;
   if (!bot) return { ok: false, text: "This bot no longer exists." };
   const send = { bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], opaque: false, fullAccess: rest.fullAccess };
-  const answer = await hold.hold({ ...send, emailDetails: async () => mail, active });
+  const answer = await hold.hold({ ...send, emailDetails: async () => mail, active, holdForScriptEnd });
   if (!answer.ok) return answer;
   try {
     hold.reserve({ ...send, approved: answer.approved });

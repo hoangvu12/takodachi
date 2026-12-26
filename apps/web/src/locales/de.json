@@ -332,6 +332,7 @@
   "server.notify.workingFor": "{who}, arbeitet für {other}",
   "server.notify.approval": "{who} braucht eine Freigabe",
   "server.approval.title": "Freigabe nötig",
+  "server.approval.forScript": "Das Skript von {name} macht das vielleicht viele Male: Deine Antwort gilt für alle.",
   "server.approval.charactersLeft": "{count} weitere Zeichen",
   "server.notify.question": "{who} hat eine Frage",
   "server.notify.signIn": "{who} braucht deine Anmeldung bei {site}",

@@ -336,6 +336,7 @@
   "server.notify.workingFor": "{who}, working for {other}",
   "server.notify.approval": "{who} needs approval",
   "server.approval.title": "Approval needed",
+  "server.approval.forScript": "{name}'s script may do this many times: your answer counts for all of them.",
   "server.approval.charactersLeft": "{count} more characters",
   "server.notify.question": "{who} has a question",
   "server.notify.signIn": "{who} needs you to sign in to {site}",

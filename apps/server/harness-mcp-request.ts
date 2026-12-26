@@ -66,7 +66,7 @@ async function boundedJson(response: Response, name: string): Promise<unknown> {
 
 export async function harnessMcpRequest(
   frame: unknown,
-  connection: { url: string; token: string; kind: HarnessMcpKind; toolLimit?: number; schemaProfile?: ToolSchemaProfile; stop?: AbortSignal },
+  connection: { url: string; token: string; kind: HarnessMcpKind; toolLimit?: number; schemaProfile?: ToolSchemaProfile; stop?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
 ): Promise<unknown | undefined> {
   if (!frame || typeof frame !== "object" || Array.isArray(frame)) return failure(null, null, "Invalid request.", -32600);
   const message = frame as { id?: RpcId; jsonrpc?: unknown; method?: unknown; params?: unknown };
@@ -94,8 +94,8 @@ export async function harnessMcpRequest(
     sent = true;
     const response = await fetch(new URL(`/api/internal/${connection.kind}/mcp`, url), {
       method: "POST", redirect: "error",
-      headers: { "content-type": "application/json", authorization: `Bearer ${connection.token}` },
-      body, signal: AbortSignal.any([AbortSignal.timeout(timeoutOf(connection.kind)), ...(connection.stop ? [connection.stop] : [])]),
+      headers: { "content-type": "application/json", authorization: `Bearer ${connection.token}`, ...connection.headers },
+      body, signal: AbortSignal.any([AbortSignal.timeout(connection.timeoutMs ?? timeoutOf(connection.kind)), ...(connection.stop ? [connection.stop] : [])]),
     });
     const payload = await boundedJson(response, name) as { result?: unknown; error?: unknown };
     if (!response.ok || !payload || typeof payload !== "object" || !Object.hasOwn(payload, "result")) {

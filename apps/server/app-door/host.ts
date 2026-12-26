@@ -82,7 +82,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   });
 
   return {
-    runAppMail: door.runAppMail,
+    runApproved: door.runApproved,
     runRead: door.runRead,
     readChosen: door.readChosen,
     runEvent: door.runEvent,

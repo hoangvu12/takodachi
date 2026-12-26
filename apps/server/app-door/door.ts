@@ -14,11 +14,13 @@ import type { Attachment } from "../email/attachments.ts";
 import { draftDetour, reserveGmailDraft } from "../gmail-draft-policy.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
-import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
+import { QUEUED, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
+import { redactSecretsInText } from "../redact.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange } from "./change-card.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
+import type { ScriptRun } from "../script-run.ts";
 import { appCallRefusal, appEventRefusal, type AppBot, type AppRefusal } from "./rules.ts";
 
 export type DoorBot = AppBot & OutboundHoldBot;
@@ -28,6 +30,7 @@ export interface DoorTurn {
   threadId: string;
   active(): boolean;
   drafts: Set<string>;
+  script?: Pick<ScriptRun, "askOnce" | "heldForTheEnd">;
 }
 
 export interface AppRequest {
@@ -195,14 +198,20 @@ export function createAppDoor(deps: AppDoorDeps) {
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string; waits?: true }> {
     const full = deps.fullAccess(turn.botId, turn.threadId);
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, attachments, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       const held = { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) };
       return { held };
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
     if (answeredByFence || !changesApp(call) || (full && (!call.app.raw || onlyGets(call)))) return {};
-    const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
+    if (turn.script && call.app.effect === "delete") {
+      turn.script.heldForTheEnd.push({ kind: "change", title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
+      return { text: QUEUED, waits: true };
+    }
+    const repeats = !call.app.raw;
+    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, ...(turn.script && repeats ? { forScript: true as const } : {}) });
+    const refused = await (turn.script ? turn.script.askOnce(repeats ? `${call.slug} ${call.app.account}` : undefined, askOnCard, (answer) => answer !== null) : askOnCard());
     return refused ? { text: refused } : {};
   }
 
@@ -278,27 +287,27 @@ export function createAppDoor(deps: AppDoorDeps) {
     return { ok: false, text: `${said}\n${next[why]}`.trim() };
   }
 
-  async function runAppMail({ botId, threadId, call, files }: { botId: string; threadId: string; call: ConnectorCall; files: { name: string; bytes: Uint8Array }[] }): Promise<AppMailOutcome> {
-    const target = call.app, mail = appMailOf(call);
-    if (!target || !mail) return { outcome: "failed", reason: "This isn't an email from a connected app." };
-    const mailCall: AppCall = { ...call, app: target };
+  async function runApproved({ botId, threadId, call, files }: { botId: string; threadId: string; call: ConnectorCall; files: { name: string; bytes: Uint8Array }[] }): Promise<AppMailOutcome> {
+    const target = call.app;
+    if (!target) return { outcome: "failed", reason: "This isn't a call to a connected app." };
+    const appCall: AppCall = { ...call, app: target };
     let started = false;
     try {
       const refs = filePaths(call.arguments);
-      if (refs.length !== files.length) return { outcome: "failed", reason: "The attachments aren't the ones this email was written with." };
-      const result = await start({ botId, threadId }, mailCall, files.map((file, index) => ({ ref: refs[index]!, ...file })), () => { started = true; });
+      if (refs.length !== files.length) return { outcome: "failed", reason: "The files aren't the ones this was written with." };
+      const result = await start({ botId, threadId }, appCall, files.map((file, index) => ({ ref: refs[index]!, ...file })), () => { started = true; });
       if (result.ok) {
         const sent = isRecord(result.output) && isRecord(result.output.data) ? result.output.data : result.output;
         const id = isRecord(sent) ? sent.id ?? sent.messageId : undefined;
         return { outcome: "sent", ...(typeof id === "string" ? { messageId: id } : {}) };
       }
-      return { outcome: unsent(mailCall, result), reason: result.message };
+      return { outcome: unsent(appCall, result), reason: result.message };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       if (error instanceof Changed) return { outcome: "changed", what: reason };
       return { outcome: started ? "unknown" : "failed", reason };
     } finally {
-      deps.decide({ threadId, botId, tool: call.slug, decision: started ? "auto-approved" : "auto-denied", source: "outbound", rule: "app-mail" });
+      deps.decide({ threadId, botId, tool: call.slug, decision: started ? "auto-approved" : "auto-denied", source: "outbound", rule: "approved-on-card" });
     }
   }
 
@@ -403,7 +412,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
   }
 
-  return { run, runAppMail, runRead, readChosen, runEvent, eventChoices, mayRead, withAccountNow, choices, open, listingOf, actionOf };
+  return { run, runApproved, runRead, readChosen, runEvent, eventChoices, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

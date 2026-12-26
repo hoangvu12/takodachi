@@ -73,11 +73,11 @@ function toolCallOf({ program, command, args }: ScriptStep, desktop: readonly Of
 
 const answered = z.object({ data: z.unknown().optional(), error: z.unknown().optional(), response: z.object({ data: z.unknown().optional() }).optional() });
 
-function jsonIn(text: string): unknown {
+export function jsonIn(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
 }
 
-function stepAnswer(result: ToolResult, program: ScriptStep["program"]): StepAnswer {
+export function stepAnswer(result: ToolResult, program: ScriptStep["program"]): StepAnswer {
   const text = textOf(result);
   if (result.endsScript) return { ends: text };
   const structured = answered.safeParse(result.structuredContent ?? (program === "desktop" ? jsonIn(text) : undefined)).data;

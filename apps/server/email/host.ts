@@ -10,6 +10,7 @@ import { savedFilesDir } from "../conversation-folders.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { EmailCardDetails, OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
+import type { HeldCall } from "../script-lists.ts";
 import { emailAttachments, readUnchanged, type MailFile } from "./attachments.ts";
 import type { CardEmail, MailOutcome } from "./cards.ts";
 import { archiveMessages, EmailError, LIST_MAX, listMailboxes, listMessages, markMessages, moveMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
@@ -37,7 +38,7 @@ export interface EmailHostDeps {
   attachableRoots?(botId: string, threadId: string): string[];
   /** Mail is outside text: the conversation that read some is outside work from then on (apps/server/host/outside-lineage.ts). */
   markOutside(threadId: string): void;
-  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mail: EmailCardDetails; active: () => boolean }): Promise<OwnEmailAnswer>;
+  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mail: EmailCardDetails; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer>;
   /** An organisation's policy can keep this app off. */
   appAllowed?(): boolean;
   onChange?(listener: (change: { type: string; threadId?: string; botId?: string }) => void): unknown;
@@ -162,7 +163,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     },
     toolListing: () => (service.status().state === "unavailable" ? null : { email: EMAIL_TOOLS.map(({ name, description }) => ({ name, description })) }),
 
-    async handle(body: unknown, capability: { botId: string; threadId: string }, assertActive: () => void): Promise<{ tools: EmailTool[]; instructions: string } | EmailToolResult> {
+    async handle(body: unknown, capability: { botId: string; threadId: string }, assertActive: () => void, holdForScriptEnd?: (call: HeldCall) => void): Promise<{ tools: EmailTool[]; instructions: string } | EmailToolResult> {
       const request = (body ?? {}) as { method?: unknown; params?: unknown };
       // Re-read the live bot on every call, so a permission change wins over a request authenticated under the old one.
       const verdict = (name: string): Verdict => { const bot = deps.bot(capability.botId, capability.threadId); return bot ? emailAccess(bot, name) : { ok: false, text: "This bot no longer exists.", rule: "bot" }; };
@@ -196,7 +197,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         try { answers = await answered(args, mailbox); } catch (error) { return emailError(failureOf(error, mailbox).message); }
         inReplyToId = answers.inReplyToId;
         const mail = { files: attached.files, ownMailbox: mailbox.address, inReplyToId, reviewOverrides: { app: mailbox.address, from: mailbox.address, ...(answers.inReplyTo ? { inReplyTo: answers.inReplyTo } : {}) } };
-        const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active });
+        const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active, holdForScriptEnd });
         if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
         const read = readUnchanged(attached.files);
         if ("problem" in read) return emailError(`${read.problem.what} ${read.problem.kind === "gone" ? "was removed" : "changed"} while this email was being sent. Nothing was sent; send it again.`);

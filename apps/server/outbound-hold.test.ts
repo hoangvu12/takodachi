@@ -10,6 +10,7 @@ import { OutboundCounts } from "./outbound-counts.ts";
 import { DECLINED_BEFORE, sendKey } from "../../packages/shared/declined-sends.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, EMAIL_ALONE, holdOwnEmail, type OutboundHold, type OutboundHoldDeps } from "./outbound-hold.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
+import type { HeldCall } from "./script-lists.ts";
 
 type HoldBot = Parameters<OutboundHold["hold"]>[0]["bot"];
 
@@ -289,6 +290,16 @@ describe("purchases and emails on their own cards", () => {
     expect(held.waiting).toHaveLength(1);
     expect(held.outboundCounts.today("b1")).toBe(1);
     await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "the day is spent").resolves.toEqual({ ok: false, text: expect.stringMatching(/daily limit of 1/) });
+  });
+
+  it("keeps a script's email from the person's own mailbox for the end, whole, and shows no card yet", async () => {
+    const held = setup(bot(undefined)), kept: HeldCall[] = [];
+    const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5." } };
+    const mail = { files: [], ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example" } };
+    await expect(holdOwnEmail(held.hold, { bot: bot(undefined), threadId: "t1", call, mail, fullAccess: false, active: () => true, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
+    expect(kept).toMatchObject([{ kind: "send", call, title: "Send an email from me@shop.example", email: { ownMailbox: "me@shop.example", inReplyToId: "<1@x>" } }]);
+    expect(kept[0]!.text).toContain("See you at 5.");
+    expect([held.waiting, held.appended, held.outboundCounts.today("b1")]).toEqual([[], [], 0]);
   });
 
   it("an app's email goes on its card with what was read from the mailbox: who a reply goes to, or the whole saved draft", async () => {

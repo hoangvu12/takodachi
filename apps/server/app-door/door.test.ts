@@ -452,7 +452,7 @@ describe("a mail sent after its card, without a turn", () => {
     app: { id: "gmail", action: "gmail_send_email", label: "gmail send email", effect: "write", account: "gmail-1", connectedAt: 1, version: "1.0.0" },
   };
   const files = [{ name: "a.pdf", bytes: new Uint8Array([7]) }];
-  const send = (given: ReturnType<typeof world>, over: Partial<NonNullable<ConnectorCall["app"]>> = {}) => given.door.runAppMail({ botId: "b1", threadId: "t1", call: { ...call, app: { ...call.app!, ...over } }, files });
+  const send = (given: ReturnType<typeof world>, over: Partial<NonNullable<ConnectorCall["app"]>> = {}) => given.door.runApproved({ botId: "b1", threadId: "t1", call: { ...call, app: { ...call.app!, ...over } }, files });
 
   it("goes out once with the card's text and the given bytes, and asks nobody again", async () => {
     const given = world({ answer: () => ({ ok: true, output: { data: { id: "msg-1" } }, files: [] }) });
@@ -480,7 +480,7 @@ describe("a mail sent after its card, without a turn", () => {
     const given = world(), old = { ...call, app: { ...call.app!, connectedAt: 2, version: "0.9.0" } };
     const again = await given.door.withAccountNow(old);
     expect(again).toMatchObject({ arguments: call.arguments, app: { account: "gmail-1", connectedAt: 1, version: "1.0.0", from: "me@example.com" } });
-    expect(await given.door.runAppMail({ botId: "b1", threadId: "t1", call: again!, files })).toMatchObject({ outcome: "sent" });
+    expect(await given.door.runApproved({ botId: "b1", threadId: "t1", call: again!, files })).toMatchObject({ outcome: "sent" });
     expect(await world({ accounts: [] }).door.withAccountNow(old)).toBeNull();
   });
 

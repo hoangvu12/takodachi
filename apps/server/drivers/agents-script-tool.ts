@@ -18,12 +18,12 @@ export async function callTakoScript(args: Json, context: ToolCallContext): Prom
 export const TAKO_SCRIPT_DEFINITION = {
   name: TAKO_SCRIPT_TOOL,
   description:
-    `Run JavaScript that calls Tako's tools: for many similar calls, or a chain where one result feeds the next. Only what the script returns or logs comes back to you, and the last ${SCRIPT_LIMITS.pictures} pictures its calls gave. ` +
-    `\`await tako(tool, args)\` calls one tool of this server with its arguments, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, or its text, and throws when the call fails. ` +
-    `Calls have the permissions of direct ones. One that needs the person's yes waits for the card, and one yes covers its repeats: the same Action or setting, or every command on that computer. A no ends the script; what ran stays done. ` +
-    `One that can't be undone (deleting a bot, a chat or files) returns \`{ queued: true }\`: all of those go on one card when the script finishes, and none run if it fails. ` +
+    `Run JavaScript that calls Tako's tools: for many similar calls, or a chain where one result feeds the next. Only what the script returns or logs comes back, and its last ${SCRIPT_LIMITS.pictures} pictures. ` +
+    `\`await tako(tool, args)\` calls one tool of this server, or of your apps, email, browser or computer, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, or its text, and throws when the call fails. ` +
+    `Calls have the permissions of direct ones. One that needs a yes waits for the card, and one yes covers repeats: the same Action, setting or app change, or every command on that computer. A no ends the script; what ran stays done. ` +
+    `One that can't be undone (an email, a message, deleting a bot, a chat or files) returns \`{ queued: true }\`: those go on one card when the script finishes; none run if it fails. ` +
     `Secrets stay out: ${[...SECRET_TOOL_NAMES].join(", ")} and calls that carry a secret are direct calls. ` +
     `Also: \`await sleep(ms)\`, console.log; no files, network or shell. ` +
-    `Limits: ${SCRIPT_LIMITS.steps} calls, ${TAKO_SCRIPT_TIME.maxMs / 1000} seconds without the waits for cards, ${SCRIPT_LIMITS.outputChars} characters of output.`,
+    `Limits: ${SCRIPT_LIMITS.steps} calls, ${TAKO_SCRIPT_TIME.maxMs / 1000} seconds without waits for cards, ${SCRIPT_LIMITS.outputChars} characters of output.`,
   inputSchema: scriptInputSchema(TAKO_SCRIPT_TIME),
 };

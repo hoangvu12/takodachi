@@ -52,7 +52,7 @@ const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself
 const FACT_CHARS = 120;
 const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
 
-export interface HeldAction { action: string; input: Record<string, unknown>; device?: string; title: string; text: string; staysBehind: string }
+export interface HeldAction { kind: "action"; action: string; input: Record<string, unknown>; device?: string; title: string; text: string; staysBehind: string }
 
 interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
 type Prepared = PreparedCall | { status: number; error: string };
@@ -183,7 +183,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       ...(widens ? { settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
     const asksFirst = action.asksFirst(input), leftThere = staysBehindText(staysBehind);
-    if (asksFirst && (action.cannotUndo || leftThere) && ctx.holdForScriptEnd?.(request, { action: action.id, input, ...(call.device ? { device: call.device.id } : {}), title: action.title, text: request.change, staysBehind: leftThere })) {
+    if (asksFirst && (action.cannotUndo || leftThere) && ctx.holdForScriptEnd?.(request, { kind: "action", action: action.id, input, ...(call.device ? { device: call.device.id } : {}), title: action.title, text: request.change, staysBehind: leftThere })) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
     const asked = asksFirst ? await ctx.ask(request) : undefined;
