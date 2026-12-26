@@ -80,11 +80,13 @@ function ico(images) {
 write("build/icon.ico", ico([16, 24, 32, 48, 64, 128, 256].map((size) => ({ size, data: macPng(size) }))));
 
 // a macOS template image: only its alpha is read, the system paints it to match the menu bar
-const tray = (fill) => svg(600, 600, `<clipPath id="tray"><rect width="600" height="600" rx="120"/></clipPath><path clip-path="url(#tray)" fill="${fill}" fill-rule="evenodd" d="${LOGO_MARK}"/>`);
-write("apps/desktop/resources/trayTemplate.png", png(tray("#000"), 16));
-write("apps/desktop/resources/trayTemplate@2x.png", png(tray("#000"), 32));
-write("apps/desktop/resources/tray-white.png", png(tray("#fff"), 32));
-write("apps/desktop/resources/tray-black.png", png(tray("#000"), 32));
+const trayTemplate = svg(600, 600, `<clipPath id="tray"><rect width="600" height="600" rx="120"/></clipPath><path clip-path="url(#tray)" fill="#000" fill-rule="evenodd" d="${LOGO_MARK}"/>`);
+write("apps/desktop/resources/trayTemplate.png", png(trayTemplate, 16));
+write("apps/desktop/resources/trayTemplate@2x.png", png(trayTemplate, 32));
+
+const TRAY = svg(1024, 1024, logoTile({ radius: 230 }));
+write("apps/desktop/resources/tray.ico", ico([16, 20, 24, 28, 32, 40, 48].map((size) => ({ size, data: png(TRAY, size) }))));
+write("apps/desktop/resources/tray.png", png(TRAY, 20));
 
 write("apps/web/public/app-icon.svg", `${FAVICON}\n`);
 write("apps/web/public/app-icon-192.png", png(FULL, 192));

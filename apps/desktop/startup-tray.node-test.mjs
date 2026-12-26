@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createStartupScreen, STARTUP_TRY_AGAIN } from "./startup-screen.mjs";
@@ -38,7 +39,7 @@ function fixture(options = {}) {
   }
   let active;
   const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value },
-    nativeImage: { createFromPath: () => ({ resize: () => ({}) }) }, nativeTheme: { shouldUseDarkColors: false, on() {}, off() {} },
+    nativeImage: { createFromPath: () => ({}) },
     resourcesDir: "resources", platform: "win32",
     getWindow: () => active, onQuit: () => calls.push("quit") });
   const splash = createStartupScreen({ BrowserWindow: Window, iconPath, platform: "win32",
@@ -265,14 +266,15 @@ test("only the last startup mark reaches the card, and a reload shows it again",
   assert.deepEqual(loads, [7_200], "the load time is kept so the next launch paces itself");
 });
 
-test("the macOS tray icon is a template image, elsewhere the tako in the colour that reads on the system's theme", () => {
-  const loaded = [];
-  const nativeImage = { createFromPath: (file) => { const image = { file, setTemplateImage: (on) => { image.template = on; }, resize: () => image }; loaded.push(image); return image; } };
-  const mac = trayIcon(nativeImage, "res", "darwin");
-  assert.equal(mac.file, "res/trayTemplate.png");
-  assert.equal(mac.template, true);
-  assert.equal(trayIcon(nativeImage, "res", "win32", true).file, "res/tray-white.png");
-  assert.equal(trayIcon(nativeImage, "res", "linux", false).file, "res/tray-black.png");
+test("the macOS tray icon is a template image, elsewhere the app's coloured logo, on Windows as an icon file", () => {
+  const resources = fileURLToPath(new URL("./resources", import.meta.url));
+  const nativeImage = { createFromPath: (file) => { const image = { file, setTemplateImage: (on) => { image.template = on; } }; return image; } };
+  const mac = trayIcon(nativeImage, resources, "darwin");
+  const windows = trayIcon(nativeImage, resources, "win32");
+  const linux = trayIcon(nativeImage, resources, "linux");
+  assert.deepEqual([mac.file, windows.file, linux.file], ["trayTemplate.png", "tray.ico", "tray.png"].map(name => `${resources}/${name}`));
+  assert.deepEqual([mac.template, windows.template, linux.template], [true, undefined, undefined]);
+  for (const image of [mac, windows, linux]) assert.equal(existsSync(image.file), true, image.file);
 });
 
 test("hold pauses the stuck timer across reloads and keeps update waits out of the load-time median", async () => {
