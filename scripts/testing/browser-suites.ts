@@ -2,6 +2,7 @@ import { planShards } from "./duration-sequencer.ts";
 import { endToEndTests, filesReachedFrom, sourceOf } from "./import-graph.ts";
 
 const RUN_BY_THEMSELVES = [
+  "scripts/testing/chat-gallery.e2e.test.ts",
   "scripts/testing/dead-clicks.e2e.test.ts",
   "scripts/testing/web-app-ui.e2e.test.ts",
 ];
@@ -12,7 +13,6 @@ const SECONDS: Record<string, number> = {
   "scripts/testing/advanced-mode-live.e2e.test.ts": 30,
   "scripts/testing/advanced-mode-ui.e2e.test.ts": 146,
   "scripts/testing/bot-tools-ui.e2e.test.ts": 50,
-  "scripts/testing/chat-gallery.e2e.test.ts": 395,
   "scripts/testing/column-glide.e2e.test.ts": 34,
   "scripts/testing/control-tako-ui.e2e.test.ts": 66,
   "scripts/testing/design-canvas.e2e.test.ts": 108,

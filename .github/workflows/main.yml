@@ -50,6 +50,12 @@ jobs:
           - name: 3/5
           - name: 4/5
           - name: 5/5
+          - name: chat cards 1/3
+            cards: 1/3
+          - name: chat cards 2/3
+            cards: 2/3
+          - name: chat cards 3/3
+            cards: 3/3
           - name: every button of the app
             press: app
           - name: every button of the chat cards
@@ -87,9 +93,12 @@ jobs:
           TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "1"
           TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+          TAKO_GALLERY_PART: ${{ matrix.cards }}
         run: |
           if [ -n "$TAKO_DEAD_CLICKS_ONLY" ]; then
             echo scripts/testing/dead-clicks.e2e.test.ts > "$RUNNER_TEMP/suites"
+          elif [ -n "$TAKO_GALLERY_PART" ]; then
+            echo scripts/testing/chat-gallery.e2e.test.ts > "$RUNNER_TEMP/suites"
           else
             node scripts/testing/browser-suites.ts ${{ matrix.name }} | tee "$RUNNER_TEMP/suites"
           fi
@@ -114,6 +123,7 @@ jobs:
           TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "1"
           TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+          TAKO_GALLERY_PART: ${{ matrix.cards }}
         run: |
           vp test run --last-failed --reporter=default
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"

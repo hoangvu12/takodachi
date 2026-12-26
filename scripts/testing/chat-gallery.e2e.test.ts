@@ -34,6 +34,7 @@ const VIEWPORTS = ALL_VIEWPORTS.filter((one) => VIEWPORT_IDS.includes(one.id));
 const SKINS = (process.env.TAKO_GALLERY_SKINS ?? "grok,grok-dark,midnight,atelier,pop").split(",");
 const ONLY = process.env.TAKO_GALLERY_ONLY?.split(",");
 const MODES = (process.env.TAKO_GALLERY_MODES ?? "still,arrive,churn").split(",");
+const [PART, PARTS] = (process.env.TAKO_GALLERY_PART || "1/1").split("/").map(Number) as [number, number];
 
 const photo = encodePng(240, 160, (x, y) => [80 + (x % 120), 120 + (y % 80), 200]);
 const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]);
@@ -49,7 +50,8 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
   // arrivals are about motion and order, not colour: one skin is enough
   const shots = VIEWPORTS.flatMap((viewport) => SCENARIOS.filter((one) => !ONLY || ONLY.includes(one.id)).flatMap((scenario) => SKINS.flatMap((skin) => MODES
     .filter((mode) => mode === "still" || skin === SKINS[0])
-    .map((mode) => ({ shot: `${scenario.id}-${viewport.id}-${skin}${mode === "still" ? "" : `-${mode}`}`, viewport, scenario, skin, mode })))));
+    .map((mode) => ({ shot: `${scenario.id}-${viewport.id}-${skin}${mode === "still" ? "" : `-${mode}`}`, viewport, scenario, skin, mode })))))
+    .filter((_, index) => index % PARTS === PART - 1);
   try {
     const tools = await ensureUiBrowser();
     if (!tools.chrome) throw new Error("the gallery needs the pinned Chrome for Testing");

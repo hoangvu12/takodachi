@@ -105,7 +105,8 @@ The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test
 each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
 divides them over five machines by their time.
-`dead-clicks.e2e.test.ts`, which presses every button, has two more.
+`dead-clicks.e2e.test.ts`, which presses every button, has two more, and `chat-gallery.e2e.test.ts`, which draws every
+chat card, has three: `TAKO_GALLERY_PART=2/3` draws every third picture, from the second on.
 `scripts/testing/browser-suites.test.ts` fails when a test that opens a browser is in none of these jobs.
 `ready.yml` skips the suites, so a green one says nothing about them. Run the ones around a change by hand, on GitHub:
 
