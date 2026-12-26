@@ -77,14 +77,14 @@ export interface ToolCallResult {
 
 export interface McpImage { type: "image"; mimeType: string; data: string }
 
-export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): ToolCallContext {
+export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal, headers?: Record<string, string>): ToolCallContext {
   const profile = catalogProfileFromEnv(env);
   return {
     botId: profile.botId,
     threadId: env.TAKO_THREAD_ID ?? "",
     depth: Number(env.TAKO_TURN_DEPTH ?? "0") || 0,
     externalRuntime: env.TAKO_EXTERNAL_RUNTIME === "1",
-    client: harnessClientFromEnv(env, stop),
+    client: harnessClientFromEnv(env, stop, headers),
   };
 }
 

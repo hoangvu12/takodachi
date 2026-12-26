@@ -16,6 +16,7 @@ export const SCRIPT_LIMITS = {
 
 const SANDBOX_START_TIMEOUT_MS = 30_000;
 const LISTED_STEPS = 30;
+const SHORTEST_RECHECK_MS = 100;
 
 export type ScriptCommands = "computer" | "apps" | "tako";
 export interface WorkerInput { script: string; commands: ScriptCommands }
@@ -40,6 +41,7 @@ export async function runScript(input: {
   timeoutMs: number;
   signal: AbortSignal;
   runStep(step: ScriptStep, signal: AbortSignal): Promise<StepAnswer>;
+  clock?: () => number;
 }): Promise<ScriptResult> {
   const source = new URL("./script.worker.ts", import.meta.url);
   const worker = new Worker(existsSync(source) ? source : new URL("./computers/code-mode/script.worker.js", import.meta.url), {
@@ -47,9 +49,11 @@ export async function runScript(input: {
   });
   const over = new AbortController();
   const origin = input.commands === "tako" ? "your script" : "your script on this computer";
+  const clock = input.clock ?? Date.now;
   const steps: RunningStep[] = [];
   const pictures: Picture[] = [];
   let timer: NodeJS.Timeout | undefined;
+  let endsAt = 0;
 
   const end = await new Promise<ScriptEnd>((resolve) => {
     const stop = (said: string) => resolve({ ok: false, said });
@@ -78,6 +82,11 @@ export async function runScript(input: {
     }
 
     function timeOver(): void {
+      const left = endsAt - clock();
+      if (left > 0) {
+        timer = setTimeout(timeOver, Math.max(left, SHORTEST_RECHECK_MS));
+        return;
+      }
       over.abort();
       const unlessAStepEndedIt = () => stop(`The script ran for more than ${input.timeoutMs / 1000} seconds and was stopped.`);
       setImmediate(unlessAStepEndedIt);
@@ -86,6 +95,7 @@ export async function runScript(input: {
     worker.on("message", (message: FromWorker) => {
       if ("ready" in message) {
         clearTimeout(timer);
+        endsAt = clock() + input.timeoutMs;
         timer = setTimeout(timeOver, input.timeoutMs);
       } else if ("ask" in message) void take(message.step, message.ask);
       else resolve({ ...message.done, said: message.done.said && recordsText(origin, message.done.said) });

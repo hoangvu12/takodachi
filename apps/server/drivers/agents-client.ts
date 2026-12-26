@@ -26,7 +26,7 @@ function send(url: URL, init: HarnessRequest): Promise<{ status: number; text: s
 }
 
 /** `stop` ends every request still in flight, as closing a spawned proxy's process does. */
-export function createHarnessClient(baseUrl: string, token: string, stop?: AbortSignal): HarnessClient {
+export function createHarnessClient(baseUrl: string, token: string, stop?: AbortSignal, headers: Record<string, string> = {}): HarnessClient {
   async function api(path: string, init?: HarnessRequest): Promise<Json> {
     const { ok, status, body } = await apiResponse(path, init);
     if (!ok) throw new Error(String(body.error ?? `HTTP ${status}`));
@@ -38,7 +38,7 @@ export function createHarnessClient(baseUrl: string, token: string, stop?: Abort
     const { status, text } = await send(new URL(baseUrl + path), {
       ...init,
       ...(signal ? { signal } : {}),
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...init.headers },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...headers, ...init.headers },
     });
     let body: Json = {};
     try { body = JSON.parse(text) as Json; } catch {}
@@ -48,11 +48,11 @@ export function createHarnessClient(baseUrl: string, token: string, stop?: Abort
   return { api, apiResponse };
 }
 
-export async function postTool(client: HarnessClient, path: string, body: unknown, refusal: string, done = ""): Promise<{ text: string; isError?: boolean }> {
+export async function postTool(client: HarnessClient, path: string, body: unknown, refusal: string, done = ""): Promise<{ text: string; structured?: Json; isError?: boolean }> {
   const answer = await client.apiResponse(path, { method: "POST", body: JSON.stringify(body) });
-  return answer.ok ? { text: String(answer.body.text ?? done) } : { text: String(answer.body.error ?? refusal), isError: true };
+  return answer.ok ? { text: String(answer.body.text ?? done), structured: answer.body.data as Json | undefined } : { text: String(answer.body.error ?? refusal), isError: true };
 }
 
-export function harnessClientFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): HarnessClient {
-  return createHarnessClient(env.TAKO_HARNESS_URL ?? "http://127.0.0.1:8799", env.TAKO_COMMS_TOKEN ?? "", stop);
+export function harnessClientFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal, headers?: Record<string, string>): HarnessClient {
+  return createHarnessClient(env.TAKO_HARNESS_URL ?? "http://127.0.0.1:8799", env.TAKO_COMMS_TOKEN ?? "", stop, headers);
 }

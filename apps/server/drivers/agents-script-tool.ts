@@ -5,7 +5,6 @@ import type { Json } from "./agents-client.ts";
 
 export const TAKO_SCRIPT_TOOL = "run_tako_script";
 export const TAKO_SCRIPT_PATH = "/api/internal/tako-script";
-export const TAKO_ACTION_TOOL = "tako_action";
 
 export const SCRIPTABLE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "read_file", "assignment_status", "assignment_control", "list_bots", "get_bot", "usage_limits",
@@ -15,7 +14,7 @@ export const SCRIPTABLE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "research_search", "research_endpoint", "research_call", "tell_me_about", "commitment",
   "manage_bot_skills", "list_devices", "memory_update", "retry_thread", "recall_memory", "session_search",
   "trigger_info", "trigger", "delete_trigger", "wait_until", "list_waits", "cancel_wait", "background_job", "read_skill",
-  "skills_list", "skill_manage", "read_pages", "list_unread_notifications", "mark_notifications_read", TAKO_ACTION_TOOL,
+  "skills_list", "skill_manage", "read_pages", "list_unread_notifications", "mark_notifications_read", "tako_action",
 ]);
 
 export async function callTakoScript(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -28,8 +27,8 @@ export const TAKO_SCRIPT_DEFINITION = {
   description:
     `Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you. ` +
     `\`await tako(tool, args)\` calls one tool of this server by its name with that tool's own arguments, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. ` +
-    `Lookups, searches and quiet changes work in a script; sends, secrets, cards and tako_action changes stay direct calls. ` +
-    `A call that is refused or needs the person's approval ends the script; what already ran stays done. ` +
+    `Lookups, searches, quiet changes and tako_action work in a script; sends, secrets and cards of other tools stay direct calls. A tako_action that needs the person's yes waits for one card, and that yes covers every repeat of the Action in the script. ` +
+    `A no, and any other call that is refused or needs the person's approval, ends the script; what already ran stays done. ` +
     `Also there: \`await sleep(ms)\` and console.log; no files, network or shell. ` +
     `Limits: ${SCRIPT_LIMITS.steps} calls, ${SCRIPT_LIMITS.maxMs / 1000} seconds, ${SCRIPT_LIMITS.outputChars} characters of output.`,
   inputSchema: SCRIPT_INPUT_SCHEMA,

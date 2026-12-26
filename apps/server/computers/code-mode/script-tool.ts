@@ -50,10 +50,10 @@ export function callRunScript(args: unknown, tools: { desktop: readonly OfferedT
   }, signal);
 }
 
-export async function callScriptTool(args: unknown, commands: ScriptCommands, runStep: (step: ScriptStep, signal: AbortSignal) => Promise<StepAnswer>, signal: AbortSignal): Promise<ToolResult> {
+export async function callScriptTool(args: unknown, commands: ScriptCommands, runStep: (step: ScriptStep, signal: AbortSignal) => Promise<StepAnswer>, signal: AbortSignal, clock?: () => number): Promise<ToolResult> {
   const input = scriptArguments.safeParse(args);
   if (!input.success) return { content: [{ type: "text", text: z.prettifyError(input.error) }], isError: true };
-  const { ok, text, pictures } = await runScript({ script: input.data.script, commands, timeoutMs: input.data.timeout_ms, signal, runStep });
+  const { ok, text, pictures } = await runScript({ script: input.data.script, commands, timeoutMs: input.data.timeout_ms, signal, runStep, clock });
   if (!ok) return { content: [{ type: "text", text }], isError: true };
   return { content: [{ type: "text", text }, ...pictures.map((picture) => ({ type: "image" as const, ...picture }))] };
 }
